@@ -1,4 +1,4 @@
-# PROVISION OS 👁️ — AI-Powered Clinical Patient Monitoring System
+# PROVISION — AI-Powered Clinical Patient Monitoring System
 
 [![System Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](scripts/run_app.py)
 [![Flask WebApp](https://img.shields.io/badge/Companion-Flask-lightgrey.svg)](backend/web/app.py)
