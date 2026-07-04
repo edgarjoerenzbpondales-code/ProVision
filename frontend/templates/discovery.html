@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Camera Discovery{% endblock %}
+{% block page_title %}WiFi Camera Discovery &amp; Handshakes{% endblock %}
+{% block page_subtitle %}Review incoming network discovery handshakes and admit patient devices{% endblock %}
+
+{% block content %}
+<!-- Discovery Queue Block -->
+<div class="card accent fill" style="padding-bottom:0; margin:0; display:flex; flex-direction:column; flex:1; min-height:0; margin-bottom:20px;">
+    <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-shrink:0; margin:0; padding-bottom:10px;">
+        <span class="card-title">
+            <i class="fa-solid fa-satellite-dish" style="color:var(--primary);margin-right:8px;animation:pulse 2s infinite;"></i>
+            Incoming Handshake Queue
+        </span>
+        <span class="badge" id="discoveryCount">0 Pending</span>
+    </div>
+    
+    <div id="discoveryQueue" style="flex:1; overflow-y:auto; min-height:0; display:flex; flex-direction:column; gap:12px; padding:10px 0; margin-bottom:14px;">
+        <div class="empty" style="padding:40px; text-align:center; color:var(--text-3);">
+            <i class="fa-solid fa-spinner fa-spin" style="font-size:24px; margin-bottom:8px; display:block;"></i>
+            Scanning subnet for incoming handshakes...
+        </div>
+    </div>
+</div>
+
+<!-- ACCEPT / REGISTRATION MODAL -->
+<div class="modal-overlay" id="regModal">
+    <div class="modal" style="max-width:550px; width:95%;">
+        <div class="modal-title" id="regModalTitle">Admit Patient &amp; Register Camera</div>
+        <form id="regForm">
+            <input type="hidden" id="regIp">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div class="form-group">
+                    <label class="form-label">Camera/Ward Name</label>
+                    <input class="form-control" id="regCamName" placeholder="e.g. Ward 4 Bed B" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Port</label>
+                    <input class="form-control" type="number" id="regCamPort" value="81" required>
+                </div>
+            </div>
+            
+            <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div class="form-group">
+                    <label class="form-label">Patient Full Name</label>
+                    <input class="form-control" id="regPatName" placeholder="John Doe" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Age</label>
+                    <input class="form-control" type="number" id="regPatAge" value="50" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Duration Stay</label>
+                    <select class="form-control" id="regStayDuration" style="background-color:var(--bg-3); color:var(--text-1); border:1px solid var(--bg-4);">
+                        <option value="daily">Daily (24 hours)</option>
+                        <option value="weekly" selected>Weekly (7 days)</option>
+                        <option value="monthly">Monthly (30 days)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Diagnosis &amp; Diagnosis Type</label>
+                <div style="display:flex; gap:8px;">
+                    <select class="form-control" id="regDiagPreset" onchange="usePresetDiagnosis(this)" style="background-color:var(--bg-3); color:var(--text-1); border:1px solid var(--bg-4); width:45%;">
+                        <option value="">-- Presets --</option>
+                        <option value="Ischemic Stroke">Ischemic Stroke</option>
+                        <option value="Hemorrhagic Stroke">Hemorrhagic Stroke</option>
+                        <option value="Hemiplegia Paralysis">Hemiplegia Paralysis</option>
+                        <option value="Quadriplegia Spinal Injury">Quadriplegia Spinal</option>
+                    </select>
+                    <input class="form-control" id="regDiagnosis" placeholder="or type custom diagnosis" required style="width:55%;">
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Caregiver Notification Phone (SMS Alerts)</label>
+                <input class="form-control" id="regPhone" placeholder="e.g. +1 (555) 019-2834">
+            </div>
+
+            <div class="form-group" style="margin-bottom:16px;">
+                <label class="form-label">Active / Movable Limbs (AI Communication Targets)</label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:var(--bg-2); padding:10px; border-radius:6px; border:1px solid var(--bg-4);">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Left Arm" checked> Left Arm (Water request)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Right Arm" checked> Right Arm (Food request)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Left Leg" checked> Left Leg (Nurse request)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Right Leg" checked> Right Leg (Emergency call)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; grid-column: 1/-1;">
+                        <input type="checkbox" class="limb-chk" value="Face/Head" checked> Face/Head (General Distress)
+                    </label>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('regModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Admit Patient</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Preset selector helper
+function usePresetDiagnosis(sel) {
+    if (sel.value) {
+        document.getElementById('regDiagnosis').value = sel.value;
+    }
+}
+
+async function loadData() {
+    try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        
+        renderDiscovery(data.discovery_queue || []);
+    } catch (e) {
+        console.error("Failed to load status:", e);
+    }
+}
+
+function renderDiscovery(queue) {
+    const list = document.getElementById('discoveryQueue');
+    const badge = document.getElementById('discoveryCount');
+    
+    badge.textContent = `${queue.length} Pending`;
+    
+    if (!queue.length) {
+        list.innerHTML = `
+            <div class="empty" style="padding:40px; text-align:center; color:var(--text-3); flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+                <i class="fa-solid fa-wifi-slash" style="font-size:32px; margin-bottom:12px; display:block; color:var(--text-3);"></i>
+                No new devices detected on the subnet yet. Handshakes are processed automatically.
+            </div>`;
+        return;
+    }
+    
+    list.innerHTML = queue.map(dev => {
+        // Battery status class
+        let batIcon = "fa-battery-full";
+        let batColor = "var(--success)";
+        if (dev.battery < 30) { batIcon = "fa-battery-quarter"; batColor = "var(--danger)"; }
+        else if (dev.battery < 60) { batIcon = "fa-battery-half"; batColor = "var(--warning)"; }
+
+        // WiFi signal class
+        let wifiIcon = "fa-wifi";
+        let wifiColor = "var(--success)";
+        if (dev.rssi < -75) { wifiColor = "var(--danger)"; }
+        else if (dev.rssi < -65) { wifiColor = "var(--warning)"; }
+
+        return `
+            <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-2); border:1px dashed var(--bg-4); padding:12px 16px; border-radius:8px;">
+                <div style="display:flex; gap:24px; align-items:center;">
+                    <div style="font-family:monospace; color:var(--text-1); font-weight:bold; font-size:13px;">
+                        <i class="fa-solid fa-microchip" style="margin-right:8px; color:var(--primary);"></i>${dev.ip}
+                    </div>
+                    <div style="font-size:12px; color:var(--text-2); display:flex; gap:14px;">
+                        <span title="Battery status"><i class="fa-solid ${batIcon}" style="color:${batColor};"></i> ${dev.battery}%</span>
+                        <span title="WiFi signal strength"><i class="fa-solid ${wifiIcon}" style="color:${wifiColor};"></i> ${dev.rssi} dBm</span>
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-primary btn-sm" onclick="openAcceptModal('${dev.ip}')">
+                        <i class="fa-solid fa-check"></i> Accept &amp; Admit
+                    </button>
+                    <button class="btn btn-ghost btn-sm" onclick="rejectDiscovery('${dev.ip}')">
+                        <i class="fa-solid fa-times"></i> Deny
+                    </button>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+// Open modal for discovery
+function openAcceptModal(ip) {
+    document.getElementById('regForm').reset();
+    document.getElementById('regIp').value = ip;
+    document.getElementById('regCamName').value = `Ward Room Cam (${ip.split('.').pop()})`;
+    document.getElementById('regModalTitle').textContent = `Accept &amp; Register Camera (${ip})`;
+    openModal('regModal');
+}
+
+async function rejectDiscovery(ip) {
+    await fetch(`/api/discovery/${ip}`, { method: 'DELETE' });
+    loadData();
+    window.toast(`Discovery handshake from ${ip} dismissed.`, 'info');
+}
+
+// Form Submission logic
+document.getElementById('regForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ip = document.getElementById('regIp').value;
+    const name = document.getElementById('regCamName').value.trim();
+    const port = parseInt(document.getElementById('regCamPort').value) || 81;
+    const patient_name = document.getElementById('regPatName').value.trim();
+    const age = document.getElementById('regPatAge').value;
+    const stay_duration = document.getElementById('regStayDuration').value;
+    const diagnosis = document.getElementById('regDiagnosis').value.trim();
+    const phone_number = document.getElementById('regPhone').value.trim();
+    
+    const active_limbs = [];
+    document.querySelectorAll('.limb-chk:checked').forEach(el => {
+        active_limbs.push(el.value);
+    });
+
+    try {
+        const res = await fetch('/api/cameras', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ name, ip, port, patient_name, age, stay_duration, diagnosis, active_limbs, phone_number })
+        });
+        if (res.ok) {
+            // Save toast in session to display after redirect
+            sessionStorage.setItem('admit_success_toast', `Patient ${patient_name} admitted successfully.`);
+            closeModal('regModal');
+            window.location.href = '/cameras/admitted';
+        } else {
+            const err = await res.json();
+            window.toast(err.error || 'Registration failed.', 'error');
+        }
+    } catch {
+        window.toast('Request failed.', 'error');
+    }
+});
+
+// Check for accept_ip query param
+const urlParams = new URLSearchParams(window.location.search);
+const acceptIp = urlParams.get('accept_ip');
+if (acceptIp) {
+    setTimeout(() => {
+        openAcceptModal(acceptIp);
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }, 400);
+}
+
+loadData();
+setInterval(loadData, 4000);
+</script>
+{% endblock %}

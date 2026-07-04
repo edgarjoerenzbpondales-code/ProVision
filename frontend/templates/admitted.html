@@ -1,0 +1,521 @@
+{% extends "base.html" %}
+{% block title %}Admitted Cameras{% endblock %}
+{% block page_title %}Admitted Patients &amp; Cameras{% endblock %}
+{% block page_subtitle %}Manage active patient admissions, live monitoring feeds, and clinical profiles{% endblock %}
+
+{% block content %}
+<!-- Registered Patient Cameras Section Header -->
+<div class="card-header" style="padding-left:0; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
+    <span class="card-title"><i class="fa-solid fa-hospital-user" style="color:var(--primary);margin-right:8px;"></i>Clinician Active Registry</span>
+    <button class="btn btn-primary btn-sm" onclick="openManualRegister()">
+        <i class="fa-solid fa-plus"></i> Manual Admission
+    </button>
+</div>
+
+<!-- Scrollable Camera Grid -->
+<div style="flex:1; overflow-y:auto; min-height:0; padding-bottom:20px;">
+    <div class="cam-grid" id="camGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:20px;">
+        <div class="empty" style="grid-column:1/-1;padding:40px;">
+            <i class="fa-solid fa-video"></i>Loading active registry...
+        </div>
+    </div>
+</div>
+
+<!-- MANUAL REGISTRATION MODAL -->
+<div class="modal-overlay" id="regModal">
+    <div class="modal" style="max-width:550px; width:95%;">
+        <div class="modal-title">Manual Admission &amp; Camera Registry</div>
+        <form id="regForm">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div class="form-group">
+                    <label class="form-label">Camera/Ward Name</label>
+                    <input class="form-control" id="regCamName" placeholder="e.g. Ward 4 Bed B" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Camera IP Address</label>
+                    <input class="form-control" id="regIp" placeholder="e.g. 192.168.1.100" required>
+                </div>
+            </div>
+            
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div class="form-group">
+                    <label class="form-label">Port</label>
+                    <input class="form-control" type="number" id="regCamPort" value="81" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Patient Age</label>
+                    <input class="form-control" type="number" id="regPatAge" value="55" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Duration Stay</label>
+                    <select class="form-control" id="regStayDuration" style="background-color:var(--bg-3); color:var(--text-1); border:1px solid var(--bg-4);">
+                        <option value="daily">Daily (24 hours)</option>
+                        <option value="weekly" selected>Weekly (7 days)</option>
+                        <option value="monthly">Monthly (30 days)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:12px;">
+                <div class="form-group">
+                    <label class="form-label">Patient Full Name</label>
+                    <input class="form-control" id="regPatName" placeholder="John Doe" required>
+                </div>
+            </div>
+            
+            <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Diagnosis Preset &amp; Details</label>
+                <div style="display:flex; gap:8px;">
+                    <select class="form-control" id="regDiagPreset" onchange="usePresetDiagnosis(this)" style="background-color:var(--bg-3); color:var(--text-1); border:1px solid var(--bg-4); width:45%;">
+                        <option value="">-- Presets --</option>
+                        <option value="Ischemic Stroke">Ischemic Stroke</option>
+                        <option value="Hemorrhagic Stroke">Hemorrhagic Stroke</option>
+                        <option value="Hemiplegia Paralysis">Hemiplegia Paralysis</option>
+                        <option value="Quadriplegia Spinal Injury">Quadriplegia Spinal</option>
+                    </select>
+                    <input class="form-control" id="regDiagnosis" placeholder="or type custom diagnosis" required style="width:55%;">
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Caregiver Notification Phone (SMS Alerts)</label>
+                <input class="form-control" id="regPhone" placeholder="e.g. +1 (555) 019-2834">
+            </div>
+
+            <div class="form-group" style="margin-bottom:16px;">
+                <label class="form-label">Active / Movable Limbs (AI Communication Targets)</label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:var(--bg-2); padding:10px; border-radius:6px; border:1px solid var(--bg-4);">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Left Arm" checked> Left Arm (Water request)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Right Arm" checked> Right Arm (Food request)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Left Leg" checked> Left Leg (Nurse request)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="limb-chk" value="Right Leg" checked> Right Leg (Emergency call)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; grid-column: 1/-1;">
+                        <input type="checkbox" class="limb-chk" value="Face/Head" checked> Face/Head (General Distress)
+                    </label>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('regModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Admit Patient</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- EDIT PATIENT MODAL -->
+<div class="modal-overlay" id="editModal">
+    <div class="modal" style="max-width:550px; width:95%;">
+        <div class="modal-title">Edit Patient Profile &amp; AI Targets</div>
+        <form id="editForm">
+            <input type="hidden" id="editCamId">
+            <div style="display:grid; grid-template-columns:2fr 1fr 1fr; gap:12px; margin-bottom:12px;">
+                <div class="form-group">
+                    <label class="form-label">Patient Name</label>
+                    <input class="form-control" id="editPatName" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Age</label>
+                    <input class="form-control" type="number" id="editPatAge" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Duration Stay</label>
+                    <select class="form-control" id="editStayDuration" style="background-color:var(--bg-3); color:var(--text-1); border:1px solid var(--bg-4);">
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="monthly">Monthly</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Stroke / Paralysis Diagnosis</label>
+                <input class="form-control" id="editDiagnosis" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Caregiver Phone Number (SMS Logs)</label>
+                <input class="form-control" id="editPhone" placeholder="e.g. +1 (555) 019-2834">
+            </div>
+
+            <div class="form-group" style="margin-bottom:16px;">
+                <label class="form-label">Movable Limbs (AI Gesture Inputs)</label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; background:var(--bg-2); padding:10px; border-radius:6px; border:1px solid var(--bg-4);">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="edit-limb-chk" id="editLimbLeftArm" value="Left Arm"> Left Arm
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="edit-limb-chk" id="editLimbRightArm" value="Right Arm"> Right Arm
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="edit-limb-chk" id="editLimbLeftLeg" value="Left Leg"> Left Leg
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                        <input type="checkbox" class="edit-limb-chk" id="editLimbRightLeg" value="Right Leg"> Right Leg
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; grid-column:1/-1;">
+                        <input type="checkbox" class="edit-limb-chk" id="editLimbHead" value="Face/Head"> Face/Head
+                    </label>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('editModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Profile Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- GENERATE REPORT MODAL -->
+<div class="modal-overlay" id="reportModal">
+    <div class="modal" style="max-width:480px; width:95%;">
+        <div class="modal-title"><i class="fa-solid fa-file-invoice"></i> Compile Patient Clinical Report</div>
+        <form id="reportForm">
+            <input type="hidden" id="reportCamId">
+            <div class="form-group" style="margin-bottom:16px;">
+                <label class="form-label" for="reportTimeframe">Diagnostics Interval</label>
+                <select class="form-control" id="reportTimeframe" style="background-color:var(--bg-3); color:var(--text-1); border:1px solid var(--bg-4);">
+                    <option value="daily">Daily Summary</option>
+                    <option value="weekly" selected>Weekly Assessment</option>
+                    <option value="monthly">Monthly Overview</option>
+                </select>
+                <p style="font-size:11px; color:var(--text-3); margin-top:6px; line-height:1.4;">
+                    Generating compiles the patient's motion charts, active limb metrics, and AI interpretation logs into a single package.
+                </p>
+            </div>
+
+            <div id="reportProgress" style="display:none; text-align:center; padding:10px 0; margin-bottom:12px;">
+                <i class="fa-solid fa-circle-notch fa-spin" style="font-size:24px; color:var(--primary); margin-bottom:8px; display:block;"></i>
+                <span style="font-size:12px; color:var(--text-2);">Compiling DOCX &amp; raw JSON data...</span>
+            </div>
+
+            <div id="reportSuccessBox" style="display:none; background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3); border-radius:6px; padding:12px; margin-bottom:16px; font-size:12px; color:var(--text-1); text-align:center;">
+                <p style="margin:0 0 10px 0; color:var(--success); font-weight:bold;"><i class="fa-solid fa-circle-check"></i> Report Generated Successfully</p>
+                <a id="downloadDocxBtn" href="#" class="btn btn-primary btn-sm" style="display:inline-flex; gap:6px; align-items:center;">
+                    <i class="fa-solid fa-file-zipper"></i> Download ZIP Package
+                </a>
+            </div>
+
+            <div class="modal-actions" style="border-top:1px solid var(--bg-4); padding-top:12px;">
+                <button type="button" class="btn btn-ghost" onclick="closeModal('reportModal')">Close</button>
+                <button type="submit" class="btn btn-primary" id="generateReportBtn">Generate</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- DISCHARGE CONFIRMATION MODAL -->
+<div class="modal-overlay" id="delModal">
+    <div class="modal" style="max-width:400px; width:95%;">
+        <div class="modal-title" style="color:var(--color-danger);"><i class="fa-solid fa-triangle-exclamation"></i> Discharge Patient</div>
+        <p id="delModalSub" style="font-size:13px; color:var(--text-2); line-height:1.5; margin-bottom:20px;"></p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" onclick="closeModal('delModal')">Cancel</button>
+            <button type="button" class="btn btn-danger" id="delConfirmBtn">Discharge &amp; Remove</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cameras = [];
+let pendingDeleteId = null;
+
+// Preset selector
+function usePresetDiagnosis(sel) {
+    if (sel.value) {
+        document.getElementById('regDiagnosis').value = sel.value;
+    }
+}
+
+async function loadData() {
+    try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        
+        cameras = data.cameras || [];
+        renderRegistered();
+    } catch (e) {
+        console.error("Failed to load status:", e);
+    }
+}
+
+function renderRegistered() {
+    const grid = document.getElementById('camGrid');
+    if (!cameras.length) {
+        grid.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:40px;"><i class="fa-solid fa-video"></i>No patients admitted. Admits are added via Discovery or Manual Admission.</div>';
+        return;
+    }
+    
+    grid.innerHTML = cameras.map(c => {
+        const tel = c.telemetry || {};
+        const pName = c.patient_name || 'Patient ' + c.id.substring(0,4);
+        
+        // Active limbs badges
+        const active_limbs = c.active_limbs || ["Left Arm", "Right Arm"];
+        const limbsBadges = active_limbs.map(l => `<span class="badge" style="background:var(--bg-3); border:1px solid var(--bg-4); padding:2px 5px; font-size:9px; color:var(--text-1); font-weight:normal;">${l}</span>`).join(' ');
+
+        // Status badge
+        let statusBadge = `<span class="badge online">Normal</span>`;
+        if (tel.status && tel.status.toLowerCase().includes("alert")) {
+            statusBadge = `<span class="badge offline" style="animation:pulse 1s infinite;">${tel.status}</span>`;
+        }
+
+        // WiFi Class
+        let wifiIcon = "fa-wifi";
+        let wifiColor = "var(--success)";
+        if (tel.rssi < -75) wifiColor = "var(--danger)";
+        else if (tel.rssi < -65) wifiColor = "var(--warning)";
+
+        // Battery Class
+        let batIcon = "fa-battery-full";
+        let batColor = "var(--success)";
+        if (tel.battery < 30) { batIcon = "fa-battery-quarter"; batColor = "var(--danger)"; }
+        else if (tel.battery < 60) { batIcon = "fa-battery-half"; batColor = "var(--warning)"; }
+
+        return `
+            <div class="cam-card" style="position:relative; display:flex; flex-direction:column; justify-content:space-between; min-height:260px; padding:18px; margin:0;">
+                <!-- Header: Ward & Status -->
+                <div class="cam-card-top" style="border-bottom:1px solid var(--bg-4); padding-bottom:8px; margin-bottom:10px;">
+                    <div class="cam-avatar"><i class="fa-solid fa-hospital-user"></i></div>
+                    <div class="cam-info">
+                        <div class="cam-name" style="font-weight:bold; color:var(--text-1);">${c.name}</div>
+                        <div class="cam-ip" style="font-size:11px;">IP: ${c.ip}:${c.port || 81}</div>
+                    </div>
+                    <div style="margin-left:auto; align-self:flex-start;">
+                        ${statusBadge}
+                    </div>
+                </div>
+
+                <!-- Patient Profile Summary -->
+                <div style="display:flex; flex-direction:column; gap:6px; font-size:12px; margin-bottom:10px; flex:1;">
+                    <div style="color:var(--text-1); font-weight:bold; font-size:13px;">
+                        <i class="fa-solid fa-user-injured" style="width:16px; color:var(--primary); margin-right:4px;"></i>
+                        ${pName}
+                    </div>
+                    <div style="color:var(--text-2); display:flex; gap:10px; align-items:center;">
+                        <span>Age: <strong>${c.age || '55'}</strong></span>
+                        <span>Stay: <strong style="text-transform: capitalize;">${c.stay_duration || 'weekly'}</strong></span>
+                    </div>
+                    <div style="color:var(--text-2); font-size:11px; display:flex; align-items:center; gap:4px;">
+                        <i class="fa-solid fa-phone" style="color:var(--secondary); font-size:10px;"></i> SMS: <strong>${c.phone_number || 'Clinician Admin'}</strong>
+                    </div>
+                    <div style="color:var(--text-2); border-left:2px solid var(--primary); padding-left:6px; margin:4px 0;">
+                        Diagnosis: <strong>${c.diagnosis || 'Stroke / Paralysis'}</strong>
+                    </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:3px; align-items:center; margin-top:2px;">
+                        <span style="color:var(--text-3); font-size:10px; margin-right:3px;">AI Tracking:</span>
+                        ${limbsBadges}
+                    </div>
+                </div>
+
+                <!-- Telemetry Ribbon -->
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--bg-1); border:1px solid var(--bg-4); padding:6px 10px; border-radius:6px; font-size:10px; color:var(--text-2); margin-bottom:14px; text-align:center;">
+                    <div style="border-right:1px solid var(--bg-4);" title="Sent FPS / Processed FPS">
+                        <i class="fa-solid fa-bolt" style="color:var(--primary); font-size:11px; margin-right:2px;"></i> FPS: <strong style="font-size:11px; color:var(--text-1);">${tel.fps_stream || '0'}/${tel.fps_calc || '0'}</strong>
+                    </div>
+                    <div title="Battery &amp; WiFi Status">
+                        <i class="fa-solid ${batIcon}" style="color:${batColor};"></i> ${tel.battery || '100'}% | <i class="fa-solid ${wifiIcon}" style="color:${wifiColor};"></i> ${tel.rssi || '-50'}
+                    </div>
+                </div>
+
+                <!-- Action Toolbar -->
+                <div class="cam-actions" style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:auto;">
+                    <a href="/live/${c.id}" class="btn btn-primary btn-sm" style="display:flex; justify-content:center; align-items:center; gap:4px;">
+                        <i class="fa-solid fa-desktop"></i> Live Monitor
+                    </a>
+                    <button class="btn btn-ghost btn-sm" onclick="openEditModal('${c.id}')">
+                        <i class="fa-solid fa-user-pen"></i> Edit Profile
+                    </button>
+                    <button class="btn btn-ghost btn-sm" onclick="openReportModal('${c.id}')" style="grid-column:1; justify-content:center;">
+                        <i class="fa-solid fa-file-medical"></i> Generate Report
+                    </button>
+                    <button class="btn btn-danger btn-sm" onclick="confirmDelete('${c.id}', '${c.name}')" style="grid-column:2; justify-content:center;">
+                        <i class="fa-solid fa-sign-out-alt"></i> Discharge
+                    </button>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+// Manual admission modal trigger
+function openManualRegister() {
+    document.getElementById('regForm').reset();
+    document.getElementById('regIp').value = '192.168.1.' + Math.floor(Math.random() * 200 + 50);
+    openModal('regModal');
+}
+
+// Register Form submission
+document.getElementById('regForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ip = document.getElementById('regIp').value.trim();
+    const name = document.getElementById('regCamName').value.trim();
+    const port = parseInt(document.getElementById('regCamPort').value) || 81;
+    const patient_name = document.getElementById('regPatName').value.trim();
+    const age = document.getElementById('regPatAge').value;
+    const stay_duration = document.getElementById('regStayDuration').value;
+    const diagnosis = document.getElementById('regDiagnosis').value.trim();
+    const phone_number = document.getElementById('regPhone').value.trim();
+    
+    const active_limbs = [];
+    document.querySelectorAll('.limb-chk:checked').forEach(el => {
+        active_limbs.push(el.value);
+    });
+
+    try {
+        const res = await fetch('/api/cameras', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ name, ip, port, patient_name, age, stay_duration, diagnosis, active_limbs, phone_number })
+        });
+        if (res.ok) {
+            window.toast(`Patient ${patient_name} admitted manually.`, 'success');
+            closeModal('regModal');
+            loadData();
+        } else {
+            const err = await res.json();
+            window.toast(err.error || 'Registration failed.', 'error');
+        }
+    } catch {
+        window.toast('Request failed.', 'error');
+    }
+});
+
+// Edit Profile Modal
+async function openEditModal(cam_id) {
+    const cam = cameras.find(c => c.id === cam_id);
+    if (!cam) return;
+    
+    document.getElementById('editCamId').value = cam_id;
+    document.getElementById('editPatName').value = cam.patient_name || '';
+    document.getElementById('editPatAge').value = cam.age || '55';
+    document.getElementById('editStayDuration').value = cam.stay_duration || 'weekly';
+    document.getElementById('editDiagnosis').value = cam.diagnosis || '';
+    document.getElementById('editPhone').value = cam.phone_number || '';
+
+    const limbs = cam.active_limbs || ["Left Arm", "Right Arm", "Left Leg", "Right Leg", "Face/Head"];
+    document.getElementById('editLimbLeftArm').checked = limbs.includes("Left Arm");
+    document.getElementById('editLimbRightArm').checked = limbs.includes("Right Arm");
+    document.getElementById('editLimbLeftLeg').checked = limbs.includes("Left Leg");
+    document.getElementById('editLimbRightLeg').checked = limbs.includes("Right Leg");
+    document.getElementById('editLimbHead').checked = limbs.includes("Face/Head");
+
+    openModal('editModal');
+}
+
+// Edit Form Submission
+document.getElementById('editForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cam_id = document.getElementById('editCamId').value;
+    const patient_name = document.getElementById('editPatName').value.trim();
+    const age = document.getElementById('editPatAge').value;
+    const stay_duration = document.getElementById('editStayDuration').value;
+    const diagnosis = document.getElementById('editDiagnosis').value.trim();
+    const phone_number = document.getElementById('editPhone').value.trim();
+    
+    const active_limbs = [];
+    document.querySelectorAll('.edit-limb-chk:checked').forEach(el => {
+        active_limbs.push(el.value);
+    });
+
+    try {
+        const res = await fetch(`/api/cameras/${cam_id}/patient`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ patient_name, age, stay_duration, diagnosis, active_limbs, phone_number })
+        });
+        if (res.ok) {
+            window.toast('Patient profile updated successfully.', 'success');
+            closeModal('editModal');
+            loadData();
+        } else {
+            window.toast('Failed to update profile.', 'error');
+        }
+    } catch {
+        window.toast('Request failed.', 'error');
+    }
+});
+
+// Report Modal
+function openReportModal(cam_id) {
+    document.getElementById('reportCamId').value = cam_id;
+    document.getElementById('reportProgress').style.display = 'none';
+    document.getElementById('reportSuccessBox').style.display = 'none';
+    document.getElementById('generateReportBtn').style.display = 'inline-block';
+    openModal('reportModal');
+}
+
+// Report Form Submission
+document.getElementById('reportForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const camera_id = document.getElementById('reportCamId').value;
+    const timeframe = document.getElementById('reportTimeframe').value;
+    
+    document.getElementById('generateReportBtn').style.display = 'none';
+    document.getElementById('reportProgress').style.display = 'block';
+    document.getElementById('reportSuccessBox').style.display = 'none';
+
+    try {
+        const res = await fetch('/api/reports/generate', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ camera_id, timeframe })
+        });
+        if (res.ok) {
+            const data = await res.json();
+            document.getElementById('reportProgress').style.display = 'none';
+            document.getElementById('reportSuccessBox').style.display = 'block';
+            
+            const cam = cameras.find(c => c.id === camera_id);
+            const folder_name = `${camera_id}_${cam.name.replace(/[^a-zA-Z0-9]/g, '_')}`;
+            document.getElementById('downloadDocxBtn').href = `/api/reports/download/${folder_name}/${data.docx}`;
+            window.toast('Clinical report created!', 'success');
+        } else {
+            document.getElementById('generateReportBtn').style.display = 'inline-block';
+            document.getElementById('reportProgress').style.display = 'none';
+            window.toast('Failed to generate report.', 'error');
+        }
+    } catch {
+        document.getElementById('generateReportBtn').style.display = 'inline-block';
+        document.getElementById('reportProgress').style.display = 'none';
+        window.toast('Request failed.', 'error');
+    }
+});
+
+// Discharge Confirm
+function confirmDelete(id, name) {
+    pendingDeleteId = id;
+    document.getElementById('delModalSub').textContent = `Discharge patient and remove camera "${name}" from the active clinician registry?`;
+    openModal('delModal');
+}
+
+document.getElementById('delConfirmBtn').addEventListener('click', async () => {
+    if (!pendingDeleteId) return;
+    await fetch('/api/cameras/' + pendingDeleteId, { method: 'DELETE' });
+    window.toast('Patient discharged & device removed.', 'info');
+    closeModal('delModal');
+    pendingDeleteId = null;
+    loadData();
+});
+
+// Redirect Success Check
+const successMsg = sessionStorage.getItem('admit_success_toast');
+if (successMsg) {
+    window.toast(successMsg, 'success');
+    sessionStorage.removeItem('admit_success_toast');
+}
+
+loadData();
+setInterval(loadData, 4000);
+</script>
+{% endblock %}

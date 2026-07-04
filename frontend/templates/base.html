@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProVision OS | {% block title %}Dashboard{% endblock %}</title>
+    <meta name="description" content="ProVision OS — AI-Powered Clinical Patient Monitoring">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div class="shell">
+
+    <!-- ═══ SIDEBAR ══════════════════════════════════════════════ -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon"><i class="fa-solid fa-eye"></i></div>
+            <div>
+                <div class="brand-name">PROVISION OS</div>
+                <div class="brand-sub">Clinical AI Monitor</div>
+            </div>
+        </div>
+
+        <ul class="sidebar-nav">
+            <li class="nav-section">Monitoring</li>
+            <li class="{% if active_page == 'dashboard' %}active{% endif %}">
+                <a href="/"><i class="fa-solid fa-chart-line nav-icon"></i> Live Dashboard</a>
+            </li>
+            <li class="{% if active_page == 'cameras_admitted' %}active{% endif %}">
+                <a href="/cameras/admitted"><i class="fa-solid fa-video nav-icon"></i> Admitted Cameras</a>
+            </li>
+            <li class="{% if active_page == 'cameras_discovery' %}active{% endif %}">
+                <a href="/cameras/discovery"><i class="fa-solid fa-satellite-dish nav-icon"></i> Discovery Queue</a>
+            </li>
+            <li class="{% if active_page == 'alerts' %}active{% endif %}">
+                <a href="/alerts"><i class="fa-solid fa-bell nav-icon"></i> Alerts</a>
+            </li>
+            <li class="{% if active_page == 'analytics' %}active{% endif %}">
+                <a href="/analytics"><i class="fa-solid fa-chart-bar nav-icon"></i> Analytics</a>
+            </li>
+            <li class="{% if active_page == 'reports' %}active{% endif %}">
+                <a href="/reports"><i class="fa-solid fa-file-medical nav-icon"></i> Clinical Reports</a>
+            </li>
+            <li class="{% if active_page == 'diagnostics' %}active{% endif %}">
+                <a href="/diagnostics"><i class="fa-solid fa-stethoscope nav-icon"></i> Diagnostics</a>
+            </li>
+            <li class="nav-section">System</li>
+            <li class="{% if active_page == 'profile' %}active{% endif %}">
+                <a href="/profile"><i class="fa-solid fa-user-gear nav-icon"></i> Profile Settings</a>
+            </li>
+            <li>
+                <a href="/health" target="_blank"><i class="fa-solid fa-server nav-icon"></i> Health Check</a>
+            </li>
+            <li>
+                <a href="/api/status" target="_blank"><i class="fa-solid fa-code nav-icon"></i> API Status</a>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            {% if logged_in_user %}
+            <div class="sidebar-user">
+                <div class="user-name"><i class="fa-solid fa-user-nurse"></i> {{ logged_in_user }}</div>
+                <div class="user-hospital"><i class="fa-solid fa-hospital"></i> <span title="{{ logged_in_hospital }}">{{ logged_in_hospital }}</span></div>
+                <a href="/logout" class="sidebar-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+            </div>
+            {% endif %}
+            <div class="status-row">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Connecting…</span>
+            </div>
+            <div class="version-tag">ProVision OS v{{ version }}</div>
+        </div>
+    </aside>
+
+    <!-- ═══ CONTENT ══════════════════════════════════════════════ -->
+    <div class="content">
+        <header class="topbar">
+            <div class="topbar-title">
+                <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+                <p>{% block page_subtitle %}{% endblock %}</p>
+            </div>
+            <div class="topbar-right">
+                <span class="sys-badge online" id="sysBadge">
+                    <i class="fa-solid fa-circle-dot"></i> SYSTEM ONLINE
+                </span>
+            </div>
+        </header>
+
+        <main class="main">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+</div>
+<div id="toast-container"></div>
+<script src="/static/js/main.js"></script>
+<script>
+const warnedPatients = new Set();
+async function checkDischargeWarnings() {
+    try {
+        const res = await fetch('/api/status');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.discharge_warnings && data.discharge_warnings.length > 0) {
+            data.discharge_warnings.forEach(warn => {
+                const warnKey = warn.camera_id + "_" + warn.deadline;
+                if (!warnedPatients.has(warnKey)) {
+                    warnedPatients.add(warnKey);
+                    window.toast(`⚠️ Discharge Notice: Patient "${warn.patient_name}" stay duration is up! Caregiver notification sent.`, 'warning');
+                }
+            });
+        }
+    } catch (e) {
+        console.error("Discharge check error:", e);
+    }
+}
+setInterval(checkDischargeWarnings, 6000);
+setTimeout(checkDischargeWarnings, 2500);
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

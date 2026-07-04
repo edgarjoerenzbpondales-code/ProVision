@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Clinical Summary - {{ report.meta.patient.name }}</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            color: #111;
+            background: #fff;
+            margin: 20px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .header {
+            border-bottom: 3px solid #333;
+            padding-bottom: 12px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+        .brand {
+            font-weight: 800;
+            font-size: 22px;
+            letter-spacing: 0.5px;
+            color: #000;
+        }
+        .title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #666;
+            font-weight: bold;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+            background: #f7f7f7;
+            padding: 16px;
+            border-radius: 6px;
+        }
+        .meta-item {
+            font-size: 12px;
+        }
+        .meta-label {
+            font-weight: bold;
+            color: #555;
+            display: block;
+            margin-bottom: 2px;
+            font-size: 11px;
+            text-transform: uppercase;
+        }
+        .meta-value {
+            font-size: 13px;
+            color: #111;
+        }
+        h2 {
+            font-size: 14px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 6px;
+            margin-top: 28px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .ai-box {
+            border-left: 4px solid #a855f7;
+            background: #faf5ff;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            border-radius: 0 6px 6px 0;
+        }
+        .ai-summary {
+            font-style: italic;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+        .ai-list {
+            margin: 0;
+            padding-left: 20px;
+        }
+        .ai-list li {
+            margin-bottom: 4px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 24px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px 10px;
+            text-align: left;
+            font-size: 12px;
+        }
+        th {
+            background: #f0f0f0;
+            font-weight: bold;
+        }
+        .no-print {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #000;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <button class="no-print" onclick="window.print()"><i class="fa-solid fa-print"></i> Trigger Print Dialog</button>
+
+    <div class="header">
+        <div>
+            <div class="brand">PROVISION OS</div>
+            <div class="title">Clinical Summary Assessment</div>
+        </div>
+        <div style="text-align: right; font-size: 11px; color: #666;">
+            Generated: {{ report.meta.generated_at }}<br>
+            Device ID: {{ report.meta.camera_id }}
+        </div>
+    </div>
+
+    <!-- Patient Details -->
+    <div class="meta-grid">
+        <div class="meta-item">
+            <span class="meta-label">Patient Name</span>
+            <span class="meta-value" style="font-weight: bold; font-size: 14px;">{{ report.meta.patient.name }}</span>
+        </div>
+        <div class="meta-item">
+            <span class="meta-label">Diagnosis / stroke details</span>
+            <span class="meta-value">{{ report.meta.patient.diagnosis or "Unassigned Stroke Details" }}</span>
+        </div>
+        <div class="meta-item">
+            <span class="meta-label">DOB / Age</span>
+            <span class="meta-value">{{ report.meta.patient.dob }} (Age: {{ report.meta.patient.age }})</span>
+        </div>
+        <div class="meta-item">
+            <span class="meta-label">Assigned Caregiver</span>
+            <span class="meta-value">{{ report.meta.patient.caregiver }} (Phone: {{ report.meta.patient.phone_number or "N/A" }})</span>
+        </div>
+        <div class="meta-item">
+            <span class="meta-label">Assessment Range</span>
+            <span class="meta-value">{{ report.meta.patient.stay_duration | upper }} stay (Target: {{ report.meta.patient.discharge }})</span>
+        </div>
+        <div class="meta-item">
+            <span class="meta-label">Camera Node info</span>
+            <span class="meta-value">{{ report.meta.camera_name }} ({{ report.meta.camera_ip }})</span>
+        </div>
+    </div>
+
+    <!-- AI Interpreter Section -->
+    {% if report.ai_interpretation %}
+    <h2>AI Clinical Analysis</h2>
+    <div class="ai-box">
+        <div class="ai-summary">
+            <strong>Clinical Narrative:</strong> {{ report.ai_interpretation.summary }}
+        </div>
+        
+        {% if report.ai_interpretation.observations %}
+        <div style="margin-top: 10px;">
+            <strong>Observations:</strong>
+            <ul class="ai-list">
+                {% for obs in report.ai_interpretation.observations %}
+                <li>{{ obs }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if report.ai_interpretation.recommendations %}
+        <div style="margin-top: 10px;">
+            <strong>Action Recommendations:</strong>
+            <ul class="ai-list">
+                {% for rec in report.ai_interpretation.recommendations %}
+                <li>{{ rec }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Alert Breakdown -->
+    <h2>Incident Breakdown</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Alert Type</th>
+                <th>Recorded Count</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if report.frequency_table %}
+                {% for item in report.frequency_table %}
+                <tr>
+                    <td style="font-weight: bold;">{{ item.label | upper }}</td>
+                    <td>{{ item.count }}</td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="2" style="text-align: center; color: #666;">No incidents recorded in monitoring range.</td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+
+    <!-- Historical Event Log -->
+    <h2>Historical Incident Logs</h2>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 130px;">Timestamp</th>
+                <th style="width: 80px;">Type</th>
+                <th>Clinical Notes / Event Message</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if report.alerts %}
+                {% for alert in report.alerts[:20] %}
+                <tr>
+                    <td style="white-space: nowrap;">{{ alert.time }}</td>
+                    <td><strong style="text-transform: uppercase;">{{ alert.type }}</strong></td>
+                    <td>{{ alert.msg }}</td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="3" style="text-align: center; color: #666;">No alarms or incidents logged.</td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+
+    <script>
+        window.onload = function() {
+            setTimeout(function() {
+                window.print();
+            }, 500);
+        };
+    </script>
+</body>
+</html>

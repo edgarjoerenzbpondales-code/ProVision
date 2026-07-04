@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProVision OS — Clinical Access</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #a855f7;
+            --primary-dark: #7c3aed;
+            --primary-glow: rgba(168, 85, 247, 0.22);
+            --bg: #07060f;
+            --bg-card: rgba(18, 16, 30, 0.7);
+            --border: rgba(168, 85, 247, 0.18);
+            --text: #f1f0f5;
+            --text-2: #a1a1aa;
+            --text-3: #52525b;
+            --danger: #f87171;
+        }
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Outfit', 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ── Drifting Glow Blobs ────────────────────────────── */
+        .glow-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            pointer-events: none;
+            z-index: 0;
+        }
+        .glow-1 {
+            top: -10%;
+            left: 10%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.08) 0%, transparent 70%);
+            animation: float 25s infinite alternate ease-in-out;
+        }
+        .glow-2 {
+            bottom: -10%;
+            right: 10%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.06) 0%, transparent 70%);
+            animation: float 30s infinite alternate-reverse ease-in-out;
+        }
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(60px, -80px) scale(1.15); }
+            100% { transform: translate(-30px, 40px) scale(0.9); }
+        }
+
+        /* ── Canvas Background ───────────────────────────────── */
+        #canvas-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* ── Left Brand Panel ─────────────────────────────────── */
+        .brand-panel {
+            width: 440px;
+            min-width: 380px;
+            background: rgba(15, 11, 31, 0.45);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-right: 1px solid rgba(168, 85, 247, 0.12);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 40px;
+            position: relative;
+            z-index: 2;
+        }
+        .brand-logo {
+            width: 84px;
+            height: 84px;
+            background: rgba(168, 85, 247, 0.08);
+            border: 1px solid rgba(168, 85, 247, 0.25);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+            color: var(--primary);
+            margin-bottom: 24px;
+            animation: glowPulse 3s infinite ease-in-out;
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.05);
+        }
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); border-color: rgba(168, 85, 247, 0.25); }
+            50% { box-shadow: 0 0 20px 8px rgba(168, 85, 247, 0.1); border-color: rgba(168, 85, 247, 0.45); }
+        }
+        .brand-title {
+            font-size: 24px;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+        .brand-tagline {
+            font-size: 13px;
+            color: var(--text-2);
+            text-align: center;
+            margin-top: 8px;
+            line-height: 1.6;
+        }
+        .brand-badges {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 36px;
+            width: 100%;
+            max-width: 280px;
+        }
+        .badge-item {
+            background: rgba(168, 85, 247, 0.04);
+            border: 1px solid rgba(168, 85, 247, 0.1);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 12.5px;
+            color: var(--text-2);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: transform 0.2s, background 0.2s;
+        }
+        .badge-item:hover {
+            transform: translateX(4px);
+            background: rgba(168, 85, 247, 0.08);
+            color: #fff;
+        }
+        .badge-item i {
+            color: var(--primary);
+            width: 16px;
+            text-align: center;
+        }
+        .brand-ver {
+            font-size: 10.5px;
+            color: var(--text-3);
+            margin-top: 36px;
+        }
+
+        /* ── Right Login Panel ────────────────────────────────── */
+        .login-panel {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 24px;
+            z-index: 2;
+        }
+        .login-card {
+            width: 100%;
+            max-width: 400px;
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+            position: relative;
+        }
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: -1px; left: -1px; right: -1px;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary), #6366f1);
+            border-radius: 16px 16px 0 0;
+        }
+
+        .form-head {
+            margin-bottom: 28px;
+        }
+        .form-head h2 {
+            font-size: 21px;
+            font-weight: 700;
+            color: #fff;
+        }
+        .form-head p {
+            font-size: 12.5px;
+            color: var(--text-2);
+            margin-top: 6px;
+        }
+
+        .alert-box {
+            display: none;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 12.5px;
+            font-weight: 500;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .alert-box.show {
+            display: flex;
+        }
+        .alert-error {
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+        .alert-success {
+            background: rgba(168, 85, 247, 0.08);
+            border: 1px solid rgba(168, 85, 247, 0.2);
+            color: #c084fc;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+        .form-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .8px;
+            color: var(--text-2);
+            margin-bottom: 8px;
+        }
+        .input-wrap {
+            position: relative;
+        }
+        .input-wrap input {
+            width: 100%;
+            background: rgba(26, 23, 48, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 11px 12px 11px 40px;
+            color: var(--text);
+            font-size: 13.5px;
+            font-family: inherit;
+            transition: border 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+        .input-wrap input:focus {
+            outline: none;
+            background: rgba(26, 23, 48, 0.85);
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-glow);
+        }
+        .input-wrap input::placeholder {
+            color: var(--text-3);
+        }
+        .input-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-3);
+            font-size: 13px;
+            pointer-events: none;
+            transition: color 0.2s;
+        }
+        .input-wrap:focus-within .input-icon {
+            color: var(--primary);
+        }
+
+        /* Hospital field — hidden in login mode */
+        .register-only {
+            max-height: 0;
+            overflow: hidden;
+            opacity: 0;
+            transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s, margin 0.3s;
+            margin-bottom: 0;
+        }
+        .register-only.visible {
+            max-height: 82px;
+            opacity: 1;
+            margin-bottom: 18px;
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: #fff;
+            font-size: 13.5px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+            margin-top: 8px;
+        }
+        .btn-submit:hover {
+            box-shadow: 0 4px 20px var(--primary-glow);
+        }
+        .btn-submit:active {
+            transform: scale(0.98);
+        }
+        .btn-submit:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .toggle-row {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 12.5px;
+            color: var(--text-2);
+        }
+        .toggle-link {
+            color: var(--primary);
+            font-weight: 700;
+            cursor: pointer;
+            transition: opacity 0.15s;
+        }
+        .toggle-link:hover {
+            opacity: 0.8;
+            text-decoration: underline;
+        }
+
+        .hint {
+            text-align: center;
+            margin-top: 18px;
+            font-size: 11px;
+            color: var(--text-3);
+            background: rgba(13, 11, 24, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            padding: 8px 12px;
+        }
+        .hint code {
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        @media (max-width: 760px) {
+            .brand-panel {
+                display: none;
+            }
+            .login-panel {
+                padding: 24px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Animated background glows -->
+<div class="glow-blob glow-1"></div>
+<div class="glow-blob glow-2"></div>
+
+<!-- Particle Network Canvas -->
+<canvas id="canvas-bg"></canvas>
+
+<!-- Brand Panel -->
+<div class="brand-panel">
+    <div class="brand-logo"><i class="fa-solid fa-eye"></i></div>
+    <div class="brand-title">PROVISION OS</div>
+    <div class="brand-tagline">AI-Powered Clinical<br>Patient Monitoring System</div>
+    <div class="brand-badges">
+        <div class="badge-item"><i class="fa-solid fa-shield-halved"></i> Secure credential store</div>
+        <div class="badge-item"><i class="fa-solid fa-video"></i> Live camera monitoring</div>
+        <div class="badge-item"><i class="fa-solid fa-brain"></i> Seizure &amp; fall detection</div>
+        <div class="badge-item"><i class="fa-solid fa-chart-line"></i> Real-time analytics</div>
+    </div>
+    <div class="brand-ver">v2.0.0 &nbsp;·&nbsp; Clinical AI Platform</div>
+</div>
+
+<!-- Login Panel -->
+<div class="login-panel">
+    <div class="login-card">
+
+        <div class="form-head">
+            <h2 id="formTitle">Clinician Sign In</h2>
+            <p id="formSub">Enter your credentials to access the dashboard</p>
+        </div>
+
+        <div class="alert-box alert-error" id="alertBox">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span id="alertMsg"></span>
+        </div>
+
+        <form id="loginForm" autocomplete="on">
+
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <div class="input-wrap">
+                    <input id="username" type="text" placeholder="Enter username" autocomplete="username" required>
+                    <i class="fa-solid fa-user input-icon"></i>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Password</label>
+                <div class="input-wrap">
+                    <input id="password" type="password" placeholder="Enter password" autocomplete="current-password" required>
+                    <i class="fa-solid fa-lock input-icon"></i>
+                </div>
+            </div>
+
+            <!-- Registration-only field -->
+            <div class="register-only" id="hospitalWrap">
+                <div class="form-group" style="margin-bottom:0">
+                    <label class="form-label">Hospital / Clinic Name</label>
+                    <div class="input-wrap">
+                        <input id="hospital" type="text" placeholder="e.g. Metro General Hospital" autocomplete="organization">
+                        <i class="fa-solid fa-hospital input-icon"></i>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-submit" id="btnSubmit">
+                <i class="fa-solid fa-right-to-bracket" id="btnIcon"></i>
+                <span id="btnText">Sign In</span>
+            </button>
+        </form>
+
+        <div class="toggle-row">
+            <span id="toggleQ">No account?&nbsp;</span><span class="toggle-link" id="toggleLink">Register here</span>
+        </div>
+
+        <div class="hint" id="hintBox">
+            Default login: <code>admin</code> / <code>admin123</code>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // ── Particle Canvas Animation ─────────────────────────────────────
+    const canvas = document.getElementById('canvas-bg');
+    const ctx = canvas.getContext('2d');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    });
+
+    const particles = [];
+    const particleCount = 45;
+    const connectionDistance = 125;
+
+    class Particle {
+        constructor() {
+            this.x = Math.random() * width;
+            this.y = Math.random() * height;
+            this.vx = (Math.random() - 0.5) * 0.7;
+            this.vy = (Math.random() - 0.5) * 0.7;
+            this.radius = Math.random() * 2.5 + 1.5;
+        }
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+            if (this.x < 0 || this.x > width) this.vx *= -1;
+            if (this.y < 0 || this.y > height) this.vy *= -1;
+        }
+        draw() {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(168, 85, 247, 0.45)';
+            ctx.fill();
+        }
+    }
+
+    for (let i = 0; i < particleCount; i++) {
+        particles.push(new Particle());
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, width, height);
+        
+        // Draw connection lines
+        for (let i = 0; i < particles.length; i++) {
+            for (let j = i + 1; j < particles.length; j++) {
+                const dx = particles[i].x - particles[j].x;
+                const dy = particles[i].y - particles[j].y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < connectionDistance) {
+                    const alpha = (1 - dist / connectionDistance) * 0.16;
+                    ctx.strokeStyle = `rgba(168, 85, 247, ${alpha})`;
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(particles[i].x, particles[i].y);
+                    ctx.lineTo(particles[j].x, particles[j].y);
+                    ctx.stroke();
+                }
+            }
+        }
+        
+        // Draw node points
+        for (let p of particles) {
+            p.update();
+            p.draw();
+        }
+        
+        requestAnimationFrame(animate);
+    }
+    animate();
+
+    // ── Form Controller ───────────────────────────────────────────────
+    const form        = document.getElementById('loginForm');
+    const alertBox    = document.getElementById('alertBox');
+    const alertMsg    = document.getElementById('alertMsg');
+    const hospitalWrap= document.getElementById('hospitalWrap');
+    const hospitalIn  = document.getElementById('hospital');
+    const btnSubmit   = document.getElementById('btnSubmit');
+    const btnText     = document.getElementById('btnText');
+    const btnIcon     = document.getElementById('btnIcon');
+    const toggleLink  = document.getElementById('toggleLink');
+    const toggleQ     = document.getElementById('toggleQ');
+    const formTitle   = document.getElementById('formTitle');
+    const formSub     = document.getElementById('formSub');
+    const hintBox     = document.getElementById('hintBox');
+    let mode = 'login';
+
+    function showAlert(msg, type='error') {
+        alertBox.className = 'alert-box show alert-' + type;
+        alertMsg.textContent = msg;
+    }
+    function hideAlert() { alertBox.className = 'alert-box'; }
+
+    toggleLink.addEventListener('click', () => {
+        hideAlert();
+        if (mode === 'login') {
+            mode = 'register';
+            formTitle.textContent = 'Create Account';
+            formSub.textContent   = 'Register your credentials and hospital assignment';
+            hospitalWrap.classList.add('visible');
+            hospitalIn.required = true;
+            btnText.textContent = 'Create Account';
+            btnIcon.className   = 'fa-solid fa-user-plus';
+            toggleQ.textContent = 'Already have an account? ';
+            toggleLink.textContent = 'Sign In';
+            hintBox.style.display = 'none';
+        } else {
+            mode = 'login';
+            formTitle.textContent = 'Clinician Sign In';
+            formSub.textContent   = 'Enter your credentials to access the dashboard';
+            hospitalWrap.classList.remove('visible');
+            hospitalIn.required = false;
+            btnText.textContent = 'Sign In';
+            btnIcon.className   = 'fa-solid fa-right-to-bracket';
+            toggleQ.textContent = 'No account? ';
+            toggleLink.textContent = 'Register here';
+            hintBox.style.display = '';
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideAlert();
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        const hospital = hospitalIn.value.trim();
+
+        if (!username || !password) { showAlert('Username and password are required.'); return; }
+        if (mode === 'register' && !hospital) { showAlert('Hospital name is required for registration.'); return; }
+
+        btnSubmit.disabled = true;
+        btnText.textContent = mode === 'login' ? 'Signing in…' : 'Creating account…';
+
+        try {
+            const res  = await fetch('/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password, hospital, action: mode })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showAlert(data.error || 'An error occurred.');
+                btnSubmit.disabled = false;
+                btnText.textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+            } else {
+                showAlert(mode === 'register' ? '✓ Account created. Redirecting…' : '✓ Access granted. Loading dashboard…', 'success');
+                setTimeout(() => { window.location.href = '/'; }, 900);
+            }
+        } catch {
+            showAlert('Connection failed — is the server running?');
+            btnSubmit.disabled = false;
+            btnText.textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+        }
+    });
+</script>
+</body>
+</html>

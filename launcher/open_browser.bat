@@ -1,0 +1,3 @@
+@echo off
+echo [+] Opening ProVision OS Dashboard in Microsoft Edge (App Mode / Fullscreen)...
+start msedge.exe --app=http://localhost:5000 --start-fullscreen

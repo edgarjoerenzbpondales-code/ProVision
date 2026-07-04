@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Metrics &amp; Analytics{% endblock %}
+{% block page_subtitle %}24-hour alert distribution and monthly trend analysis{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- Summary Stats -->
+<div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">
+    <div class="stat-card r">
+        <div class="stat-icon r"><i class="fa-solid fa-person-falling"></i></div>
+        <div><div class="stat-label">Fall Alerts</div><div class="stat-value" id="sFall">—</div></div>
+    </div>
+    <div class="stat-card a">
+        <div class="stat-icon a"><i class="fa-solid fa-wave-square"></i></div>
+        <div><div class="stat-label">Seizure Alerts</div><div class="stat-value" id="sSeizure">—</div></div>
+    </div>
+    <div class="stat-card b">
+        <div class="stat-icon b"><i class="fa-solid fa-hand"></i></div>
+        <div><div class="stat-label">Gesture Alerts</div><div class="stat-value" id="sGesture">—</div></div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;">
+    <!-- Hourly Bar -->
+    <div class="card accent">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-chart-bar" style="color:var(--primary);margin-right:6px;"></i>24-Hour Distribution</span>
+            <span style="font-size:10px;color:var(--text-3);">Click a bar for breakdown</span>
+        </div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="hourChart"></canvas></div>
+    </div>
+
+    <!-- Doughnut -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title"><i class="fa-solid fa-chart-pie" style="color:var(--primary);margin-right:6px;"></i>Type Breakdown</span>
+            <span style="font-size:10px;color:var(--text-3);" id="donutLabel">All time</span>
+        </div>
+        <div class="chart-wrap" style="height:220px;"><canvas id="donutChart"></canvas></div>
+    </div>
+</div>
+
+<!-- Monthly trend -->
+<div class="card">
+    <div class="card-header">
+        <span class="card-title"><i class="fa-solid fa-chart-line" style="color:var(--accent-blue);margin-right:6px;"></i>Monthly Alert Trend</span>
+        <div class="card-dot" style="background:var(--accent-blue);box-shadow:0 0 6px rgba(59,130,246,.3);"></div>
+    </div>
+    <div class="chart-wrap" style="height:160px;"><canvas id="monthChart"></canvas></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CHART_DEFAULTS = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } }
+};
+const GRID_COLOR = 'rgba(255,255,255,.04)';
+const TICK_COLOR = '#52525b';
+
+// Hourly bar
+const hourCtx  = document.getElementById('hourChart').getContext('2d');
+const hourData = new Array(24).fill(0);
+const hourChart = new Chart(hourCtx, {
+    type: 'bar',
+    data: {
+        labels: Array.from({length:24}, (_,i) => i+':00'),
+        datasets:[{ label:'Alerts', data: hourData,
+            backgroundColor:'rgba(168,85,247,.35)', borderColor:'#a855f7',
+            borderWidth:1, borderRadius:4, hoverBackgroundColor:'rgba(168,85,247,.65)' }]
+    },
+    options: { ...CHART_DEFAULTS,
+        scales: {
+            x:{ticks:{color:TICK_COLOR,font:{size:9}},grid:{color:GRID_COLOR}},
+            y:{ticks:{color:TICK_COLOR,font:{size:9},precision:0},grid:{color:GRID_COLOR},beginAtZero:true}
+        },
+        onClick: (_,elements) => { if(elements[0]) showDonutForHour(elements[0].index); }
+    }
+});
+
+// Doughnut
+const donutCtx = document.getElementById('donutChart').getContext('2d');
+let donutChart = new Chart(donutCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Fall','Seizure','Gesture','Other'],
+        datasets:[{ data:[0,0,0,0],
+            backgroundColor:['rgba(239,68,68,.6)','rgba(245,158,11,.6)','rgba(59,130,246,.6)','rgba(168,85,247,.6)'],
+            borderColor:['#ef4444','#f59e0b','#3b82f6','#a855f7'], borderWidth:1 }]
+    },
+    options: { ...CHART_DEFAULTS,
+        cutout:'65%', plugins:{ legend:{ display:true, position:'bottom',
+            labels:{ color:TICK_COLOR, font:{size:10}, boxWidth:12 } } }
+    }
+});
+
+// Monthly line
+const monthCtx = document.getElementById('monthChart').getContext('2d');
+const monthChart = new Chart(monthCtx, {
+    type: 'line',
+    data: {
+        labels: Array.from({length:30}, (_,i) => 'Day '+(i+1)),
+        datasets:[{ label:'Alerts', data: new Array(30).fill(0),
+            borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,.08)',
+            tension:.4, fill:true, pointRadius:2, pointHoverRadius:5 }]
+    },
+    options: { ...CHART_DEFAULTS,
+        scales: {
+            x:{ticks:{color:TICK_COLOR,font:{size:9}},grid:{color:GRID_COLOR}},
+            y:{ticks:{color:TICK_COLOR,font:{size:9},precision:0},grid:{color:GRID_COLOR},beginAtZero:true}
+        }
+    }
+});
+
+let allAlerts = [];
+
+function categorize(alerts) {
+    let f=0,s=0,g=0,o=0;
+    alerts.forEach(a => {
+        const t=(a.type||'').toLowerCase();
+        if(t.includes('fall')) f++;
+        else if(t.includes('seizure')) s++;
+        else if(t.includes('gesture')) g++;
+        else o++;
+    });
+    return [f,s,g,o];
+}
+
+function showDonutForHour(h) {
+    const subset = allAlerts.filter(a => {
+        if (!a.time) return false;
+        const ah = parseInt(a.time.split(' ')[1]?.split(':')[0] || '-1');
+        return ah === h;
+    });
+    donutChart.data.datasets[0].data = categorize(subset);
+    donutChart.update();
+    document.getElementById('donutLabel').textContent = h + ':00 — ' + h + ':59';
+}
+
+async function load() {
+    try {
+        const res  = await fetch('/api/status');
+        const data = await res.json();
+        allAlerts  = data.alerts || [];
+
+        // Summary stats
+        const [f,s,g] = categorize(allAlerts);
+        document.getElementById('sFall').textContent    = f;
+        document.getElementById('sSeizure').textContent = s;
+        document.getElementById('sGesture').textContent = g;
+
+        // Hourly
+        const hc = new Array(24).fill(0);
+        allAlerts.forEach(a => {
+            if(a.time){ const h=parseInt(a.time.split(' ')[1]?.split(':')[0]||0); if(h>=0&&h<24) hc[h]++; }
+        });
+        hourChart.data.datasets[0].data = hc;
+        hourChart.update('none');
+
+        // Donut (all time)
+        donutChart.data.datasets[0].data = categorize(allAlerts);
+        donutChart.update('none');
+
+        // Monthly (simulate last 30 days from timestamps)
+        const days = new Array(30).fill(0);
+        const now  = Date.now();
+        allAlerts.forEach(a => {
+            if(a.ts){ const diffD = Math.floor((now - a.ts*1000)/86400000); if(diffD>=0&&diffD<30) days[29-diffD]++; }
+        });
+        monthChart.data.datasets[0].data = days;
+        monthChart.update('none');
+
+    } catch { window.toast('Failed to load analytics.', 'error'); }
+}
+
+load();
+setInterval(load, 15000);
+</script>
+{% endblock %}

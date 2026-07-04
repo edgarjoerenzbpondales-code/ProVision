@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Live View - {{ camera.name }}{% endblock %}
+{% block page_title %}Patient Live Stream & Telemetry{% endblock %}
+{% block page_subtitle %}Real-time pose assessment, vital telemetry, and active gesture recognition{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns: 2fr 1fr; gap:24px; min-height:500px;">
+    <!-- Left Column: MJPEG stream -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+        <div class="card" style="padding:0; overflow:hidden; position:relative; display:flex; justify-content:center; align-items:center; background:#05050a; border:1px solid var(--bg-4); height:460px;">
+            <img id="liveFeedImg" src="/api/stream/{{ camera.id }}" style="max-width:100%; max-height:100%; object-fit:contain; display:block;" onerror="handleFeedError(this)">
+            
+            <div id="offlineOverlay" style="display:none; position:absolute; inset:0; background:rgba(10,10,15,0.85); flex-direction:column; justify-content:center; align-items:center; gap:12px; z-index:10;">
+                <i class="fa-solid fa-circle-exclamation" style="font-size:48px; color:var(--danger); animation:pulse 2s infinite;"></i>
+                <div style="font-weight:bold; color:var(--text-1); font-size:16px;">Video Stream Disconnected</div>
+                <div style="font-size:12px; color:var(--text-3);">Check connection to node {{ camera.ip }}:{{ camera.port }}</div>
+            </div>
+
+            <!-- Feed overlay bar -->
+            <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px); padding:8px 16px; display:flex; justify-content:space-between; align-items:center; font-family:monospace; font-size:11px; color:var(--text-2); border-top:1px solid var(--bg-4);">
+                <span><i class="fa-solid fa-video" style="color:var(--primary); margin-right:6px;"></i>Feed: {{ camera.name }}</span>
+                <span>FPS (Stream/AI): <strong id="fpsStream">0.0</strong> / <strong id="fpsCalc">0.0</strong></span>
+            </div>
+        </div>
+
+        <!-- AI Gesture Communication Log -->
+        <div class="card">
+            <div class="card-header" style="padding-left:0; margin-bottom:8px;">
+                <span class="card-title"><i class="fa-solid fa-hands-hearing" style="color:var(--primary); margin-right:8px;"></i>Active AI Communication Logs</span>
+            </div>
+            <div id="gestureLogBox" style="display:flex; flex-direction:column; gap:8px; min-height:80px; max-height:150px; overflow-y:auto; font-size:12px;">
+                <div style="color:var(--text-3); text-align:center; padding:20px;">No patient communication gestures registered during this session.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Telemetry & Clinical stats -->
+    <div style="display:flex; flex-direction:column; gap:20px;">
+        <!-- Patient Card -->
+        <div class="card" style="border-left: 4px solid var(--primary);">
+            <div class="card-header" style="padding-left:0; border-bottom:1px solid var(--bg-4); padding-bottom:8px; margin-bottom:10px;">
+                <span class="card-title" style="font-size:15px;"><i class="fa-solid fa-hospital-user" style="margin-right:6px;"></i>Admitted Patient Profile</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; font-size:12px; color:var(--text-2);">
+                <div>Name: <strong style="color:var(--text-1); font-size:13px;">{{ profile.name }}</strong></div>
+                <div>Diagnosis: <strong style="color:var(--text-1);">{{ profile.diagnosis or 'Stroke / Paralysis' }}</strong></div>
+                <div>Age / Weight: <strong>{{ profile.age }} yrs / {{ profile.weight }} kg</strong></div>
+                <div>Stay Target: <strong>{{ profile.discharge }}</strong></div>
+                <div style="display:flex; flex-direction:column; gap:4px; margin-top:8px;">
+                    <span style="font-size:10px; color:var(--text-3); text-transform:uppercase;">AI Tracked Limbs:</span>
+                    <div style="display:flex; flex-wrap:wrap; gap:4px;">
+                        {% for limb in profile.active_limbs %}
+                        <span class="badge" style="background:var(--bg-3); border:1px solid var(--bg-4); color:var(--text-1); font-weight:normal; font-size:10px;">{{ limb }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-Time Vitals/Telemetry -->
+        <div class="card">
+            <div class="card-header" style="padding-left:0; border-bottom:1px solid var(--bg-4); padding-bottom:8px; margin-bottom:12px;">
+                <span class="card-title"><i class="fa-solid fa-server" style="color:var(--primary); margin-right:6px;"></i>Telemetry Indicators</span>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px;">
+                <!-- CPU load -->
+                <div style="background:var(--bg-2); border:1px solid var(--bg-4); padding:10px; border-radius:8px; text-align:center;">
+                    <div style="font-size:10px; color:var(--text-3); text-transform:uppercase;">Host CPU Load</div>
+                    <div style="font-size:24px; font-weight:bold; color:var(--text-1); margin:4px 0;">
+                        <span id="cpuLoad">--</span><span style="font-size:14px;">%</span>
+                    </div>
+                </div>
+                <!-- Battery -->
+                <div style="background:var(--bg-2); border:1px solid var(--bg-4); padding:10px; border-radius:8px; text-align:center;">
+                    <div style="font-size:10px; color:var(--text-3); text-transform:uppercase;">Node Battery</div>
+                    <div style="font-size:22px; font-weight:bold; color:var(--text-1); margin:4px 0; display:flex; align-items:center; justify-content:center; gap:6px;">
+                        <i id="batteryIcon" class="fa-solid fa-battery-three-quarters" style="color:var(--success);"></i>
+                        <span id="batteryLevel">--</span><span style="font-size:12px;">%</span>
+                    </div>
+                </div>
+                <!-- Signal -->
+                <div style="background:var(--bg-2); border:1px solid var(--bg-4); padding:10px; border-radius:8px; text-align:center;">
+                    <div style="font-size:10px; color:var(--text-3); text-transform:uppercase;">WiFi RSSI</div>
+                    <div style="font-size:22px; font-weight:bold; color:var(--text-1); margin:4px 0; display:flex; align-items:center; justify-content:center; gap:6px;">
+                        <i class="fa-solid fa-wifi" style="color:var(--success);"></i>
+                        <span id="wifiRssi">--</span><span style="font-size:11px; font-weight:normal; color:var(--text-3);">dBm</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Seizure Checklist Status -->
+        <div class="card">
+            <div class="card-header" style="padding-left:0; border-bottom:1px solid var(--bg-4); padding-bottom:8px; margin-bottom:12px;">
+                <span class="card-title"><i class="fa-solid fa-list-check" style="color:var(--primary); margin-right:6px;"></i>Seizure Checklist System</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <!-- Aura -->
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-2); border:1px solid var(--bg-4); padding:8px 12px; border-radius:6px;">
+                    <span style="font-size:12px; color:var(--text-1);"><i class="fa-solid fa-wave-square" style="color:var(--primary); margin-right:8px;"></i>Aura / Pre-Seizure Jitter</span>
+                    <span id="chkAura" class="badge" style="background:var(--bg-3); color:var(--text-3);">Inactive</span>
+                </div>
+                <!-- Tonic -->
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-2); border:1px solid var(--bg-4); padding:8px 12px; border-radius:6px;">
+                    <span style="font-size:12px; color:var(--text-1);"><i class="fa-solid fa-compress-arrows-alt" style="color:var(--primary); margin-right:8px;"></i>Tonic Stiffness (Rigidity)</span>
+                    <span id="chkTonic" class="badge" style="background:var(--bg-3); color:var(--text-3);">Inactive</span>
+                </div>
+                <!-- Clonic -->
+                <div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-2); border:1px solid var(--bg-4); padding:8px 12px; border-radius:6px;">
+                    <span style="font-size:12px; color:var(--text-1);"><i class="fa-solid fa-arrows-spin" style="color:var(--primary); margin-right:8px;"></i>Clonic Oscillation (Shaking)</span>
+                    <span id="chkClonic" class="badge" style="background:var(--bg-3); color:var(--text-3);">Inactive</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const cameraId = "{{ camera.id }}";
+let checkFailures = 0;
+const gestureHistory = new Set();
+
+function handleFeedError(img) {
+    document.getElementById('offlineOverlay').style.display = 'flex';
+}
+
+async function updateTelemetry() {
+    try {
+        const res = await fetch('/api/status');
+        if (!res.ok) throw new Error();
+        checkFailures = 0;
+        
+        const data = await res.json();
+        const cam = (data.cameras || []).find(c => c.id === cameraId);
+        if (!cam) return;
+        
+        const tel = cam.telemetry || {};
+        
+        // Feed offline check
+        if (tel.fps_stream === 0) {
+            document.getElementById('offlineOverlay').style.display = 'flex';
+        } else {
+            document.getElementById('offlineOverlay').style.display = 'none';
+        }
+
+        // Vitals
+        document.getElementById('fpsStream').textContent = tel.fps_stream || '0.0';
+        document.getElementById('fpsCalc').textContent = tel.fps_calc || '0.0';
+        document.getElementById('cpuLoad').textContent = tel.cpu_load || '0.0';
+        document.getElementById('batteryLevel').textContent = tel.battery || '100';
+        document.getElementById('wifiRssi').textContent = tel.rssi || '-50';
+
+        // Battery level icon selector
+        const batIcon = document.getElementById('batteryIcon');
+        if (tel.battery < 25) {
+            batIcon.className = "fa-solid fa-battery-quarter";
+            batIcon.style.color = "var(--danger)";
+        } else if (tel.battery < 55) {
+            batIcon.className = "fa-solid fa-battery-half";
+            batIcon.style.color = "var(--warning)";
+        } else {
+            batIcon.className = "fa-solid fa-battery-full";
+            batIcon.style.color = "var(--success)";
+        }
+
+        // Seizure checklist states
+        const checklist = tel.seizure_checklist || {};
+        updateChecklistWidget('chkAura', checklist.aura_pre_seizure);
+        updateChecklistWidget('chkTonic', checklist.tonic_rigidity);
+        updateChecklistWidget('chkClonic', checklist.clonic_oscillations);
+
+        // Gesture updates
+        if (tel.gesture_msg) {
+            addGestureLog(tel.gesture_msg);
+        }
+
+    } catch (e) {
+        checkFailures++;
+        if (checkFailures > 3) {
+            document.getElementById('offlineOverlay').style.display = 'flex';
+        }
+    }
+}
+
+function updateChecklistWidget(id, active) {
+    const el = document.getElementById(id);
+    if (active) {
+        el.textContent = "DETECTED";
+        el.style.background = "rgba(255, 75, 75, 0.2)";
+        el.style.color = "var(--danger)";
+        el.style.border = "1px solid var(--danger)";
+        el.style.fontWeight = "bold";
+    } else {
+        el.textContent = "Inactive";
+        el.style.background = "var(--bg-3)";
+        el.style.color = "var(--text-3)";
+        el.style.border = "none";
+        el.style.fontWeight = "normal";
+    }
+}
+
+function addGestureLog(msg) {
+    const box = document.getElementById('gestureLogBox');
+    
+    // Check if it's already the latest item
+    const first = box.firstElementChild;
+    if (first && first.getAttribute('data-msg') === msg) {
+        // Just update timestamp
+        first.querySelector('.time').textContent = new Date().toLocaleTimeString();
+        return;
+    }
+    
+    // Clear initial empty msg
+    if (box.innerText.includes("No patient communication gestures")) {
+        box.innerHTML = '';
+    }
+    
+    const timeStr = new Date().toLocaleTimeString();
+    const div = document.createElement('div');
+    div.setAttribute('data-msg', msg);
+    div.style.background = "var(--bg-2)";
+    div.style.border = "1px solid var(--bg-4)";
+    div.style.padding = "8px 12px";
+    div.style.borderRadius = "6px";
+    div.style.display = "flex";
+    div.style.justifyContent = "space-between";
+    div.style.alignItems = "center";
+    div.style.animation = "slideIn 0.3s ease-out";
+    
+    div.innerHTML = `
+        <span><i class="fa-solid fa-comment-medical" style="color:var(--primary); margin-right:8px;"></i>Patient request: <strong>${msg}</strong></span>
+        <span class="time" style="color:var(--text-3); font-size:10px;">${timeStr}</span>`;
+        
+    box.insertBefore(div, box.firstChild);
+    
+    // Cap at 10 items
+    while (box.children.length > 10) {
+        box.removeChild(box.lastChild);
+    }
+}
+
+updateTelemetry();
+setInterval(updateTelemetry, 1500);
+</script>
+
+<style>
+
+@keyframes slideIn {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+</style>
+{% endblock %}

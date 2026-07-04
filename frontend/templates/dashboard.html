@@ -1,0 +1,347 @@
+{% extends "base.html" %}
+{% block title %}Live Dashboard{% endblock %}
+{% block page_title %}Live Dashboard{% endblock %}
+{% block page_subtitle %}Real-time camera feeds, alerts &amp; system status{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+.dash-row-top {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 14px;
+    margin-bottom: 14px;
+    align-items: stretch;
+}
+.dash-row-mid {
+    display: grid;
+    grid-template-columns: 2fr 1.2fr;
+    gap: 14px;
+    margin-bottom: 14px;
+    align-items: stretch;
+}
+.dash-row-bot {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 14px;
+    align-items: stretch;
+}
+@media(max-width:900px){
+    .dash-row-top, .dash-row-mid, .dash-row-bot {
+        grid-template-columns: 1fr !important;
+    }
+}
+.tbl-wrap {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+.node-list {
+    overflow-y: auto;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Top Row: Stats + AI Summary -->
+<div class="dash-row-top">
+    <!-- Stats Column (Left) -->
+    <div style="display:grid; grid-template-rows: repeat(3, 1fr); gap: 10px; min-height: 120px;">
+        <div class="stat-card v" style="margin:0; padding:8px 12px; display:flex; align-items:center;">
+            <div class="stat-icon v" style="width:32px; height:32px; font-size:12px; border-radius:8px;"><i class="fa-solid fa-video"></i></div>
+            <div style="margin-left: 10px;">
+                <div class="stat-label" style="font-size:10px; margin:0;">Active Cameras</div>
+                <div class="stat-value" id="sCams" style="font-size:20px; margin:0; font-weight:700;">—</div>
+            </div>
+        </div>
+        <div class="stat-card r" style="margin:0; padding:8px 12px; display:flex; align-items:center;">
+            <div class="stat-icon r" style="width:32px; height:32px; font-size:12px; border-radius:8px;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div style="margin-left: 10px;">
+                <div class="stat-label" style="font-size:10px; margin:0;">Recent Alerts</div>
+                <div class="stat-value" id="sAlerts" style="font-size:20px; margin:0; font-weight:700;">—</div>
+            </div>
+        </div>
+        <div class="stat-card a" style="margin:0; padding:8px 12px; display:flex; align-items:center;">
+            <div class="stat-icon a" style="width:32px; height:32px; font-size:12px; border-radius:8px;"><i class="fa-solid fa-satellite-dish"></i></div>
+            <div style="margin-left: 10px;">
+                <div class="stat-label" style="font-size:10px; margin:0;">Pending Nodes</div>
+                <div class="stat-value" id="sDisc" style="font-size:20px; margin:0; font-weight:700;">—</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Narrative (Right) -->
+    <div class="card" style="margin:0; background: linear-gradient(135deg, rgba(168,85,247,0.1) 0%, rgba(124,58,237,0.05) 100%); border: 1px solid rgba(168,85,247,0.25); display:flex; flex-direction:column; justify-content:center; padding:10px 14px; min-height: 120px;">
+        <div class="card-header" style="border-bottom:none; padding:0 0 4px 0; margin:0; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
+            <span class="card-title" style="font-size:12px;"><i class="fa-solid fa-brain" style="color:var(--primary);margin-right:6px;"></i>AI Clinician Intelligence Dashboard Assessment</span>
+            <button class="btn btn-ghost btn-sm" onclick="fetchAISummary()" style="font-size:9px; padding:2px 6px;"><i class="fa-solid fa-arrows-rotate"></i> Re-Analyze</button>
+        </div>
+        <div id="aiSummaryContent" style="font-size:11.5px; color:var(--text-1); line-height: 1.45; overflow-y:auto; flex:1; min-height:0;">
+            <div class="empty" style="padding:10px; font-size:11px;"><i class="fa-solid fa-spinner fa-spin"></i> Performing automated clinical overview...</div>
+        </div>
+    </div>
+</div>
+
+<!-- Middle Row: Recent Alerts + 24h Chart -->
+<div class="dash-row-mid">
+    <!-- Alerts Card (Left) -->
+    <div class="card accent fill" style="padding-bottom:0; margin:0; height: 190px; display:flex; flex-direction:column; min-height:0;">
+        <div class="card-header" style="padding-bottom:6px; flex-shrink:0; margin:0;">
+            <span class="card-title" style="font-size:11.5px;"><i class="fa-solid fa-bell" style="color:var(--color-danger);margin-right:6px;"></i>Recent Alerts</span>
+            <div class="card-dot danger"></div>
+        </div>
+        <div class="tbl-wrap" style="flex:1; overflow-y:auto; min-height:0; margin-bottom:8px;">
+            <table class="tbl" style="font-size:11px; width:100%;">
+                <thead style="position:sticky; top:0; background:var(--bg-2); z-index:1;">
+                    <tr>
+                        <th style="width:110px;">Time</th>
+                        <th style="width:70px;">Type</th>
+                        <th style="width:110px;">Patient</th>
+                        <th>Camera</th>
+                    </tr>
+                </thead>
+                <tbody id="alertsBody">
+                    <tr><td colspan="4"><div class="empty" style="font-size:11px;"><i class="fa-solid fa-check-circle"></i>No alerts recorded</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Chart Card (Right) -->
+    <div class="card" style="margin:0; height: 190px; display:flex; flex-direction:column; padding-bottom:8px; min-height:0;">
+        <div class="card-header" style="padding-bottom:4px; flex-shrink:0; margin:0;">
+            <span class="card-title" style="font-size:11.5px;"><i class="fa-solid fa-chart-bar" style="color:var(--primary);margin-right:6px;"></i>24-Hour Alert Distribution</span>
+        </div>
+        <div class="chart-wrap" style="flex:1; min-height:0; position:relative;">
+            <canvas id="hourlyChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Bottom Row: Cameras + Discovery Queue + SMS dispatch -->
+<div class="dash-row-bot">
+    <!-- Registered Cameras -->
+    <div class="card accent fill" style="padding-bottom:0; margin:0; height: 155px; display:flex; flex-direction:column; min-height:0;">
+        <div class="card-header" style="padding-bottom:6px; flex-shrink:0; margin:0;">
+            <span class="card-title" style="font-size:11px;"><i class="fa-solid fa-video" style="color:var(--primary);margin-right:6px;"></i>Registered Cameras</span>
+            <div class="card-dot"></div>
+        </div>
+        <ul class="node-list" id="camList" style="flex:1; overflow-y:auto; min-height:0; margin-bottom:8px;">
+            <li><div class="empty" style="font-size:10px;"><i class="fa-solid fa-circle-xmark"></i>No cameras registered</div></li>
+        </ul>
+    </div>
+
+    <!-- Discovery Queue -->
+    <div class="card accent-warn" style="padding-bottom:0; margin:0; height: 155px; display:flex; flex-direction:column; min-height:0;">
+        <div class="card-header" style="padding-bottom:6px; flex-shrink:0; margin:0;">
+            <span class="card-title" style="font-size:11px;"><i class="fa-solid fa-satellite-dish" style="color:var(--color-warn);margin-right:6px;"></i>Discovery Queue</span>
+            <div class="card-dot warn"></div>
+        </div>
+        <ul class="node-list" id="discList" style="flex:1; overflow-y:auto; min-height:0; margin-bottom:8px;">
+            <li><div class="empty" style="font-size:10px;"><i class="fa-solid fa-wifi"></i>No pending nodes</div></li>
+        </ul>
+    </div>
+
+    <!-- Caregiver SMS Broadcast Log -->
+    <div class="card accent fill" style="padding-bottom:0; margin:0; height: 155px; display:flex; flex-direction:column; min-height:0;">
+        <div class="card-header" style="padding-bottom:6px; flex-shrink:0; margin:0;">
+            <span class="card-title" style="font-size:11px;"><i class="fa-solid fa-sms" style="color:var(--secondary);margin-right:6px;"></i>Caregiver SMS Dispatch Log</span>
+            <div class="card-dot info"></div>
+        </div>
+        <ul class="node-list" id="smsLogList" style="flex:1; overflow-y:auto; min-height:0; margin-bottom:8px;">
+            <li><div class="empty" style="font-size:10px;"><i class="fa-solid fa-paper-plane"></i>No messages dispatched</div></li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const POLL = 4000;
+
+function badgeCls(t) {
+    t = (t||'').toLowerCase();
+    if(t.includes('fall')) return 'fall';
+    if(t.includes('seizure')) return 'seizure';
+    if(t.includes('gesture')) return 'gesture';
+    return 'other';
+}
+
+// Chart.js 24-hour bar
+const ctx = document.getElementById('hourlyChart').getContext('2d');
+const hourLabels = Array.from({length:24}, (_,i) => i + ':00');
+const hourData   = new Array(24).fill(0);
+const hourChart  = new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: hourLabels,
+        datasets: [{
+            label: 'Alerts',
+            data: hourData,
+            backgroundColor: 'rgba(168,85,247,.35)',
+            borderColor: '#a855f7',
+            borderWidth: 1,
+            borderRadius: 4,
+            hoverBackgroundColor: 'rgba(168,85,247,.65)'
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { ticks: { color:'#52525b', font:{size:8} }, grid: { color:'rgba(255,255,255,.04)' } },
+            y: { ticks: { color:'#52525b', font:{size:8}, precision:0 }, grid: { color:'rgba(255,255,255,.04)' }, beginAtZero: true }
+        }
+    }
+});
+
+async function refresh() {
+    try {
+        const res  = await fetch('/api/status');
+        const data = await res.json();
+
+        document.getElementById('sCams').textContent   = data.total_cameras  ?? 0;
+        document.getElementById('sAlerts').textContent = data.total_alerts   ?? 0;
+        document.getElementById('sDisc').textContent   = (data.discovery_queue||[]).length;
+
+        // Alerts table
+        const tbody = document.getElementById('alertsBody');
+        if (data.alerts && data.alerts.length) {
+            tbody.innerHTML = data.alerts.slice(0,10).map(a => `
+                <tr>
+                    <td style="font-size:11px;color:var(--text-2);white-space:nowrap;">${a.time||'—'}</td>
+                    <td><span class="badge ${badgeCls(a.type)}">${a.type||'ALERT'}</span></td>
+                    <td style="font-weight:600;">${a.patient||'—'}</td>
+                    <td style="color:var(--text-2);">${a.camera||'—'}</td>
+                </tr>`).join('');
+        } else {
+            tbody.innerHTML = '<tr><td colspan="4"><div class="empty" style="font-size:11px;"><i class="fa-solid fa-check-circle"></i>No alerts recorded</div></td></tr>';
+        }
+
+        // Cameras
+        const camList = document.getElementById('camList');
+        if (data.cameras && data.cameras.length) {
+            camList.innerHTML = data.cameras.map(c => `
+                <li class="node-item" style="padding: 6px 10px; font-size:11px;">
+                    <div class="node-dot"></div>
+                    <div><div class="node-name" style="font-weight:600;">${c.name}</div><div class="node-sub" style="font-size:10px; color:var(--text-3);">${c.ip}:${c.port||81}</div></div>
+                    <span class="badge online" style="margin-left:auto; font-size:9px; padding:2px 6px;">Online</span>
+                </li>`).join('');
+        } else {
+            camList.innerHTML = '<li><div class="empty" style="font-size:10px;"><i class="fa-solid fa-circle-xmark"></i>No cameras registered</div></li>';
+        }
+
+        // Discovery
+        const discList = document.getElementById('discList');
+        if (data.discovery_queue && data.discovery_queue.length) {
+            discList.innerHTML = data.discovery_queue.map(ip => `
+                <li class="node-item" style="padding: 6px 10px; font-size:11px;">
+                    <div class="node-dot pending"></div>
+                    <div><div class="node-name" style="font-weight:600;">${ip}</div><div class="node-sub" style="font-size:10px; color:var(--text-3);">Awaiting registration</div></div>
+                    <div class="node-actions" style="margin-left:auto; display:flex; gap:4px;">
+                        <button class="btn btn-success btn-sm btn-icon" style="width:24px; height:24px; font-size:10px;" title="Accept" onclick="acceptNode('${ip}')"><i class="fa-solid fa-check"></i></button>
+                        <button class="btn btn-danger btn-sm btn-icon" style="width:24px; height:24px; font-size:10px;" title="Reject" onclick="rejectNode('${ip}')"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </li>`).join('');
+        } else {
+            discList.innerHTML = '<li><div class="empty" style="font-size:10px;"><i class="fa-solid fa-wifi"></i>No pending nodes</div></li>';
+        }
+
+        // Update 24h chart from alerts
+        if (data.alerts) {
+            const counts = new Array(24).fill(0);
+            data.alerts.forEach(a => {
+                if (a.time) {
+                    const h = parseInt(a.time.split(' ')[1]?.split(':')[0] || 0);
+                    if (!isNaN(h) && h >= 0 && h < 24) counts[h]++;
+                }
+            });
+            hourChart.data.datasets[0].data = counts;
+            hourChart.update('none');
+        }
+
+        // Update SMS logs
+        try {
+            const smsRes = await fetch('/api/sms/logs');
+            const smsData = await smsRes.json();
+            const smsList = document.getElementById('smsLogList');
+            if (smsData.sms_logs && smsData.sms_logs.length) {
+                smsList.innerHTML = smsData.sms_logs.slice(0, 10).map(s => `
+                    <li class="node-item" style="border-bottom:1px solid var(--bg-4); padding: 6px 10px; display:flex; flex-direction:column; align-items:start; gap:2px; font-size:11px;">
+                        <div style="display:flex; justify-content:space-between; width:100%; font-size:9px; color:var(--text-3);">
+                            <span>To: <strong>${s.phone}</strong> (${s.patient})</span>
+                            <span>${s.time.split(' ')[1]}</span>
+                        </div>
+                        <div style="font-size:10px; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; width:100%;" title="${s.msg}">
+                            ${s.msg}
+                        </div>
+                    </li>
+                `).join('');
+            } else {
+                smsList.innerHTML = '<li><div class="empty" style="font-size:10px;"><i class="fa-solid fa-paper-plane"></i>No messages dispatched</div></li>';
+            }
+        } catch (e) {
+            console.error("SMS logs failed", e);
+        }
+
+        document.getElementById('statusDot').style.background = 'var(--primary)';
+        document.getElementById('statusText').textContent = 'System Online';
+        document.getElementById('sysBadge').className = 'sys-badge online';
+    } catch (e) {
+        document.getElementById('statusDot').style.background = 'var(--color-danger)';
+        document.getElementById('statusText').textContent = 'Connection Lost';
+        document.getElementById('sysBadge').className = 'sys-badge offline';
+    }
+}
+
+async function fetchAISummary() {
+    try {
+        const res = await fetch('/api/ai/dashboard_summary');
+        const data = await res.json();
+        const content = document.getElementById('aiSummaryContent');
+        if (data && data.summary) {
+            let obsHtml = '';
+            if (data.observations && data.observations.length) {
+                obsHtml = `
+                <div style="margin-top: 4px;">
+                    <strong>AI Clinical Observations:</strong>
+                    <ul style="margin: 2px 0 0; padding-left: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-size:10.5px;">
+                        ${data.observations.map(o => `<li>${o}</li>`).join('')}
+                    </ul>
+                </div>`;
+            }
+            content.innerHTML = `
+                <div style="font-weight: 600; color: var(--primary); margin-bottom:2px; display:flex; gap:10px; align-items:center; font-size:11px;">
+                    <span>System Risk Indicator:</span>
+                    <span class="badge ${data.risk_level === 'high' ? 'offline' : 'online'}" style="text-transform: uppercase; font-size:9px; padding: 2px 6px;">${data.risk_level} risk</span>
+                </div>
+                <div style="font-size:11px; color:var(--text-2);">${data.summary}</div>
+                ${obsHtml}
+            `;
+        } else {
+            content.innerHTML = '<div class="empty" style="font-size:11px;">Unable to compile clinician assessment.</div>';
+        }
+    } catch (e) {
+        document.getElementById('aiSummaryContent').innerHTML = '<div class="empty" style="font-size:11px;">Error loading AI clinical insights.</div>';
+    }
+}
+
+function acceptNode(ip) {
+    window.location.href = '/cameras/discovery?accept_ip=' + encodeURIComponent(ip);
+}
+async function rejectNode(ip) {
+    await fetch('/api/discovery/' + encodeURIComponent(ip), { method: 'DELETE' });
+    window.toast('Node ' + ip + ' removed.', 'info');
+    refresh();
+}
+
+// Initial calls
+refresh();
+fetchAISummary();
+setInterval(refresh, POLL);
+setInterval(fetchAISummary, POLL * 6); // Refresh AI assessment every 24s
+</script>
+{% endblock %}

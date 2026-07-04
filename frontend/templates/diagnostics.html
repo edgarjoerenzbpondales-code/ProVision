@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block title %}Diagnostics{% endblock %}
+{% block page_title %}System Diagnostics{% endblock %}
+{% block page_subtitle %}Real-time hardware verification &amp; environment checks{% endblock %}
+
+{% block extra_head %}
+<style>
+.diag-container {
+    max-width: 800px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.diag-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+}
+.diag-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+.diag-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--text-2);
+}
+.diag-progress-container {
+    margin-bottom: 24px;
+}
+.diag-progress-bar {
+    width: 100%;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 8px;
+}
+.diag-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--primary) 0%, #6366f1 100%);
+    border-radius: 4px;
+    transition: width 0.4s ease;
+}
+.diag-progress-text {
+    font-size: 11px;
+    color: var(--text-2);
+}
+.check-list {
+    display: flex;
+    flex-direction: column;
+}
+.check-item {
+    display: flex;
+    align-items: center;
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+}
+.check-item:last-child {
+    border-bottom: none;
+}
+.check-item:hover {
+    background: rgba(255, 255, 255, 0.01);
+}
+.check-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    margin-right: 16px;
+    flex-shrink: 0;
+}
+.check-icon.pending {
+    background: rgba(245, 158, 11, 0.1);
+    color: var(--color-warn);
+}
+.check-icon.checking {
+    background: rgba(59, 130, 246, 0.1);
+    color: var(--accent-blue);
+    animation: spin 1s infinite linear;
+}
+.check-icon.pass {
+    background: rgba(34, 197, 94, 0.1);
+    color: var(--color-success);
+}
+.check-icon.fail {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--color-danger);
+}
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.check-info {
+    flex: 1;
+    min-width: 0;
+}
+.check-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 2px;
+}
+.check-detail {
+    font-size: 11px;
+    color: var(--text-2);
+}
+.check-badge {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+.check-badge.pending {
+    background: rgba(245, 158, 11, 0.1);
+    color: var(--color-warn);
+}
+.check-badge.checking {
+    background: rgba(59, 130, 246, 0.1);
+    color: var(--accent-blue);
+}
+.check-badge.pass {
+    background: rgba(34, 197, 94, 0.1);
+    color: var(--color-success);
+}
+.check-badge.fail {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--color-danger);
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="diag-container">
+    <div class="diag-card">
+        <div class="diag-header">
+            <span class="diag-title"><i class="fa-solid fa-stethoscope" style="color:var(--primary);margin-right:8px;"></i>Environment &amp; Hardware Diagnostics</span>
+            <button class="btn btn-primary btn-sm" id="btnRun"><i class="fa-solid fa-arrows-rotate"></i> Run Diagnostics</button>
+        </div>
+
+        <div class="diag-progress-container">
+            <div class="diag-progress-bar">
+                <div class="diag-progress-fill" id="progressBar"></div>
+            </div>
+            <div class="diag-progress-text" id="progressText">Ready to start checks.</div>
+        </div>
+
+        <div class="check-list">
+            <div class="check-item" id="check-storage">
+                <div class="check-icon pending" id="icon-storage"><i class="fa-solid fa-circle-notch"></i></div>
+                <div class="check-info">
+                    <div class="check-name">Storage Allocation Capacity</div>
+                    <div class="check-detail" id="detail-storage">Awaiting execution...</div>
+                </div>
+                <span class="check-badge pending" id="badge-storage">Pending</span>
+            </div>
+
+            <div class="check-item" id="check-model">
+                <div class="check-icon pending" id="icon-model"><i class="fa-solid fa-circle-notch"></i></div>
+                <div class="check-info">
+                    <div class="check-name">Core YOLOv8 AI Model Files</div>
+                    <div class="check-detail" id="detail-model">Awaiting execution...</div>
+                </div>
+                <span class="check-badge pending" id="badge-model">Pending</span>
+            </div>
+
+            <div class="check-item" id="check-network">
+                <div class="check-icon pending" id="icon-network"><i class="fa-solid fa-circle-notch"></i></div>
+                <div class="check-info">
+                    <div class="check-name">Network Interface Connection</div>
+                    <div class="check-detail" id="detail-network">Awaiting execution...</div>
+                </div>
+                <span class="check-badge pending" id="badge-network">Pending</span>
+            </div>
+
+            <div class="check-item" id="check-camera">
+                <div class="check-icon pending" id="icon-camera"><i class="fa-solid fa-circle-notch"></i></div>
+                <div class="check-info">
+                    <div class="check-name">Camera Handshake Loops</div>
+                    <div class="check-detail" id="detail-camera">Awaiting execution...</div>
+                </div>
+                <span class="check-badge pending" id="badge-camera">Pending</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('btnRun').addEventListener('click', runDiagnostics);
+
+async function runDiagnostics() {
+    const btn = document.getElementById('btnRun');
+    const pFill = document.getElementById('progressBar');
+    const pText = document.getElementById('progressText');
+    
+    btn.disabled = true;
+    pText.textContent = "Initializing diagnostic suite...";
+    pFill.style.width = "5%";
+    
+    const ids = ['storage', 'model', 'network', 'camera'];
+    
+    // Set all to checking
+    ids.forEach(id => {
+        const icon = document.getElementById('icon-' + id);
+        const badge = document.getElementById('badge-' + id);
+        const detail = document.getElementById('detail-' + id);
+        
+        icon.className = "check-icon checking";
+        icon.innerHTML = '<i class="fa-solid fa-circle-notch"></i>';
+        badge.className = "check-badge checking";
+        badge.textContent = "Checking";
+        detail.textContent = "Running test loop...";
+    });
+    
+    // Simulate steps sequentially for visual feedback
+    for(let i = 0; i < ids.length; i++) {
+        const id = ids[i];
+        pFill.style.width = Math.round(((i + 1) / ids.length) * 100) + "%";
+        pText.textContent = `Running ${id} checks...`;
+        await new Promise(r => setTimeout(r, 600));
+    }
+    
+    try {
+        const res = await fetch('/api/diagnostics');
+        const data = await res.json();
+        
+        if (data.status === 'success' && data.checks) {
+            let passCount = 0;
+            data.checks.forEach(check => {
+                const id = check.id;
+                const icon = document.getElementById('icon-' + id);
+                const badge = document.getElementById('badge-' + id);
+                const detail = document.getElementById('detail-' + id);
+                
+                detail.textContent = check.detail;
+                if (check.status === 'pass') {
+                    icon.className = "check-icon pass";
+                    icon.innerHTML = '<i class="fa-solid fa-check"></i>';
+                    badge.className = "check-badge pass";
+                    badge.textContent = "Passed";
+                    passCount++;
+                } else {
+                    icon.className = "check-icon fail";
+                    icon.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                    badge.className = "check-badge fail";
+                    badge.textContent = "Failed";
+                }
+            });
+            
+            pText.textContent = `Diagnostics finished. ${passCount}/${ids.length} checks passed.`;
+            if (passCount === ids.length) {
+                window.toast("All diagnostic checks passed successfully.", "success");
+            } else {
+                window.toast("Some diagnostic checks returned warning/failure states.", "error");
+            }
+        } else {
+            throw new Error();
+        }
+    } catch {
+        ids.forEach(id => {
+            const icon = document.getElementById('icon-' + id);
+            const badge = document.getElementById('badge-' + id);
+            const detail = document.getElementById('detail-' + id);
+            
+            icon.className = "check-icon fail";
+            icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
+            badge.className = "check-badge fail";
+            badge.textContent = "Error";
+            detail.textContent = "Diagnostics endpoint failed to respond.";
+        });
+        pText.textContent = "Failed to run diagnostics. Server error.";
+        window.toast("Diagnostics execution failed.", "error");
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// Auto-run diagnostics on page load
+runDiagnostics();
+</script>
+{% endblock %}

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block page_title %}Alert Log & Notification Dispatch{% endblock %}
+{% block page_subtitle %}Chronological incident history, automated AI clusters analysis, and caregiver SMS logs{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns: 2.2fr 1fr; gap: 16px; flex: 1; min-height: 0; align-items: stretch;">
+    
+    <!-- Left Column (Alerts List & AI Assessment) -->
+    <div style="display:flex; flex-direction:column; gap:16px; min-height:0; flex:1;">
+        
+        <!-- Filter Bar -->
+        <div class="card" style="margin-bottom:0; flex-shrink:0;">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <!-- Text Search -->
+                <div class="form-group" style="flex:1.2;min-width:160px;margin:0;">
+                    <div class="input-wrap">
+                        <input class="form-control" id="searchInput" type="text" placeholder="Search patient, message…">
+                        <i class="fa-solid fa-magnifying-glass input-icon"></i>
+                    </div>
+                </div>
+                <!-- Camera Select -->
+                <select class="form-control" id="cameraFilter" style="width:140px;">
+                    <option value="">All Cameras</option>
+                </select>
+                <!-- Type Select -->
+                <select class="form-control" id="typeFilter" style="width:110px;">
+                    <option value="">All Types</option>
+                    <option value="fall">Fall</option>
+                    <option value="seizure">Seizure</option>
+                    <option value="gesture">Gesture</option>
+                    <option value="other">Other</option>
+                </select>
+                <!-- Date Picker -->
+                <input type="date" class="form-control" id="dateFilter" style="width:130px; background:var(--bg-3); color:var(--text-1); border:1px solid var(--bg-4);">
+                
+                <button class="btn btn-ghost btn-sm" onclick="clearFilters()" style="padding: 6px 10px;"><i class="fa-solid fa-rotate-left"></i> Clear</button>
+                <span class="badge online" id="alertCount" style="margin-left:auto;">Loading…</span>
+            </div>
+        </div>
+
+        <!-- AI Log Narrative -->
+        <div class="card" style="background: linear-gradient(135deg, rgba(168,85,247,0.1) 0%, rgba(124,58,237,0.05) 100%); border: 1px solid rgba(168,85,247,0.25); flex-shrink:0;">
+            <div class="card-header" style="border-bottom:none; padding-bottom:0;">
+                <span class="card-title"><i class="fa-solid fa-brain" style="color:var(--primary);margin-right:6px;"></i>AI Clinical Alert Assessment</span>
+                <button class="btn btn-ghost btn-sm" onclick="fetchAIAlertsSummary()" style="font-size:10px; padding:4px 8px;"><i class="fa-solid fa-arrows-rotate"></i> Re-Analyze</button>
+            </div>
+            <div id="aiAlertsContent" style="font-size:12px; color:var(--text-1); padding: 12px 14px; line-height: 1.45;">
+                <div class="empty" style="padding:10px;"><i class="fa-solid fa-spinner fa-spin"></i> Analyzing incident clusters...</div>
+            </div>
+        </div>
+
+        <!-- Alerts Table -->
+        <div class="card accent-danger fill" style="padding-bottom:0; flex:1; display:flex; flex-direction:column; min-height:0; margin-bottom:0;">
+            <div class="card-header" style="flex-shrink:0;">
+                <span class="card-title"><i class="fa-solid fa-bell" style="color:var(--color-danger);margin-right:6px;"></i>Incidents Log</span>
+                <div class="card-dot danger"></div>
+            </div>
+            <div class="tbl-wrap" style="flex:1; overflow-y:auto; min-height:0; margin-bottom:12px;">
+                <table class="tbl" style="width:100%;">
+                    <thead style="position:sticky; top:0; background:var(--bg-2); z-index:1;">
+                        <tr>
+                            <th style="width:40px;">#</th>
+                            <th style="width:130px;">Timestamp</th>
+                            <th style="width:90px;">Type</th>
+                            <th style="width:120px;">Patient</th>
+                            <th style="width:120px;">Camera</th>
+                            <th>Message</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alertsBody">
+                        <tr><td colspan="6"><div class="empty"><i class="fa-solid fa-check-circle"></i>Loading…</div></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Right Column (SMS Log) -->
+    <div class="card accent fill" style="padding-bottom:0; display:flex; flex-direction:column; min-height:0; margin-bottom:0; max-height:none;">
+        <div class="card-header" style="flex-shrink:0;">
+            <span class="card-title"><i class="fa-solid fa-sms" style="color:var(--secondary);margin-right:6px;"></i>SMS Notification Logs</span>
+            <div class="card-dot info"></div>
+        </div>
+        <div style="overflow-y:auto; flex:1; min-height:0; padding-bottom:14px;" class="node-list" id="smsLogList">
+            <li><div class="empty"><i class="fa-solid fa-paper-plane"></i>No notifications sent</div></li>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allAlerts = [];
+
+function badgeCls(t) {
+    t = (t||'').toLowerCase();
+    if(t.includes('fall')) return 'fall';
+    if(t.includes('seizure')) return 'seizure';
+    if(t.includes('gesture')) return 'gesture';
+    return 'other';
+}
+
+async function loadAlerts() {
+    try {
+        const res  = await fetch('/api/status');
+        const data = await res.json();
+        allAlerts  = data.alerts || [];
+
+        // Dynamically populate camera dropdown choices
+        const camSelect = document.getElementById('cameraFilter');
+        const currentSelection = camSelect.value;
+        const cameras = [...new Set(allAlerts.map(a => a.camera).filter(Boolean))].sort();
+
+        camSelect.innerHTML = '<option value="">All Cameras</option>';
+        cameras.forEach(cam => {
+            camSelect.innerHTML += `<option value="${cam}">${cam}</option>`;
+        });
+
+        if (cameras.includes(currentSelection)) {
+            camSelect.value = currentSelection;
+        }
+
+        applyFilters();
+        loadSMSLogs();
+    } catch (e) { console.error('Failed to load alerts', e); }
+}
+
+async function loadSMSLogs() {
+    try {
+        const res = await fetch('/api/sms/logs');
+        const data = await res.json();
+        const smsList = document.getElementById('smsLogList');
+        if (data.sms_logs && data.sms_logs.length) {
+            smsList.innerHTML = data.sms_logs.map(s => `
+                <li class="node-item" style="border-bottom:1px solid var(--bg-4); padding: 10px; display:flex; flex-direction:column; align-items:start; gap:3px;">
+                    <div style="display:flex; justify-content:space-between; width:100%; font-size:10px; color:var(--text-3);">
+                        <span>To: <strong>${s.phone}</strong> (${s.patient})</span>
+                        <span>${s.time.includes(' ') ? s.time.split(' ')[1] : s.time}</span>
+                    </div>
+                    <div style="font-size:11px; color:var(--text-2); word-break:break-word; width:100%;">
+                        ${s.msg}
+                    </div>
+                    <div style="font-size:9px; color:var(--success); margin-top:2px;">
+                        <i class="fa-solid fa-circle-check"></i> Mock SMS Delivered
+                    </div>
+                </li>
+            `).join('');
+        } else {
+            smsList.innerHTML = '<li><div class="empty"><i class="fa-solid fa-paper-plane"></i>No messages dispatched</div></li>';
+        }
+    } catch (e) {
+        console.error("SMS loading failed", e);
+    }
+}
+
+async function fetchAIAlertsSummary() {
+    try {
+        const res = await fetch('/api/ai/alerts_summary');
+        const data = await res.json();
+        const content = document.getElementById('aiAlertsContent');
+        if (data && data.summary) {
+            let detailsHtml = '';
+            if (data.recommendations && data.recommendations.length) {
+                detailsHtml = `
+                <div style="margin-top: 6px;">
+                    <strong>AI Safety Recommendations:</strong>
+                    <ul style="margin: 2px 0 0; padding-left: 20px;">
+                        ${data.recommendations.map(r => `<li>${r}</li>`).join('')}
+                    </ul>
+                </div>`;
+            }
+            content.innerHTML = `
+                <div style="font-weight: 600; color: var(--primary); margin-bottom:4px; display:flex; gap:10px; align-items:center;">
+                    <span>Cluster Severity Level:</span>
+                    <span class="badge ${data.severity === 'high' ? 'offline' : 'online'}" style="text-transform: uppercase; font-size:10px;">${data.severity} severity</span>
+                </div>
+                <div>${data.summary}</div>
+                ${detailsHtml}
+            `;
+        } else {
+            content.innerHTML = '<div class="empty">Unable to compile incident overview.</div>';
+        }
+    } catch (e) {
+        document.getElementById('aiAlertsContent').innerHTML = '<div class="empty">Error loading AI clinical insights.</div>';
+    }
+}
+
+function applyFilters() {
+    const q      = document.getElementById('searchInput').value.toLowerCase();
+    const type   = document.getElementById('typeFilter').value.toLowerCase();
+    const camera = document.getElementById('cameraFilter').value;
+    const date   = document.getElementById('dateFilter').value; // YYYY-MM-DD
+
+    const filtered = allAlerts.filter(a => {
+        const matchQ = !q || [a.patient, a.camera, a.type, a.msg].join(' ').toLowerCase().includes(q);
+        const matchT = !type || (a.type||'').toLowerCase().includes(type);
+        const matchC = !camera || a.camera === camera;
+        const matchD = !date || (a.time && a.time.startsWith(date));
+        return matchQ && matchT && matchC && matchD;
+    });
+
+    document.getElementById('alertCount').textContent = filtered.length + ' alerts';
+    const tbody = document.getElementById('alertsBody');
+    if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><i class="fa-solid fa-check-circle"></i>No alerts match filter</div></td></tr>';
+        return;
+    }
+    tbody.innerHTML = filtered.map((a, i) => `
+        <tr>
+            <td style="color:var(--text-3);font-size:11px;">${filtered.length - i}</td>
+            <td style="font-size:11px;color:var(--text-2);white-space:nowrap;">${a.time || '—'}</td>
+            <td><span class="badge ${badgeCls(a.type)}">${a.type || 'ALERT'}</span></td>
+            <td style="font-weight:600;">${a.patient || '—'}</td>
+            <td style="color:var(--text-2);">${a.camera || '—'}</td>
+            <td style="font-size:11px;color:var(--text-2);">${a.msg || '—'}</td>
+        </tr>`).join('');
+}
+
+function clearFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('typeFilter').value  = '';
+    document.getElementById('cameraFilter').value = '';
+    document.getElementById('dateFilter').value = '';
+    applyFilters();
+}
+
+document.getElementById('searchInput').addEventListener('input', applyFilters);
+document.getElementById('typeFilter').addEventListener('change', applyFilters);
+document.getElementById('cameraFilter').addEventListener('change', applyFilters);
+document.getElementById('dateFilter').addEventListener('change', applyFilters);
+
+// Initial triggers
+loadAlerts();
+fetchAIAlertsSummary();
+setInterval(loadAlerts, 5000);
+setInterval(fetchAIAlertsSummary, 30000); // 30s updates for AI summary
+</script>
+{% endblock %}
